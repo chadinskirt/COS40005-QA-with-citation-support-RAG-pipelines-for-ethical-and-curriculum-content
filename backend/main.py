@@ -3,7 +3,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from sqlalchemy import select
 
 from service.models import SessionLocal, Course, CatalogueMapping, Student
@@ -14,7 +14,7 @@ from service.recommender import (
     get_ingested_unit_codes,
     CurriculumCycleError,
 )
-from service.recommender_agent import get_archive_dir
+from service.recommender_agent import get_archive_dir, recommend_semester_hybrid
 from backend.rag_engine import get_chat_response
 
 app = FastAPI(title="Academic Advising Portal API", version="2.0")
@@ -86,11 +86,14 @@ class ChatRequest(BaseModel):
 
 class RecommendRequest(BaseModel):
     major: str
-    completed_units: List[str]
-    failed_units: Optional[List[str]] = []
-    enrolled_units: Optional[List[str]] = []
-    units_per_semester: int = 3
+    completed_units: Optional[List[str]] = None
+    failed_units: Optional[List[str]] = None
+    enrolled_units: Optional[List[str]] = None
+    units_per_semester: int = Field(default=3, ge=1, le=6)
     student_id: Optional[int] = None
+    wam: Optional[float] = None
+    target_semester: Optional[str] = None
+    past_performance: Optional[List[Dict[str, Any]]] = None
 
 
 class StudentProfileUpdate(BaseModel):
@@ -280,12 +283,16 @@ async def generate_student_plan(student_id: int, request: Optional[StudentPlanRe
 
 @app.post("/api/recommend")
 async def get_recommendation(request: RecommendRequest):
-    return _build_current_student_plan(
+    return recommend_semester_hybrid(
         major=request.major,
-        passed_units=request.completed_units,
-        failed_units=request.failed_units or [],
-        enrolled_units=request.enrolled_units or [],
+        completed_units=None if request.completed_units is None else _normalize_codes(request.completed_units),
+        failed_units=None if request.failed_units is None else _normalize_codes(request.failed_units),
+        enrolled_units=None if request.enrolled_units is None else _normalize_codes(request.enrolled_units),
         units_per_semester=request.units_per_semester,
+        student_id=request.student_id,
+        wam=request.wam,
+        target_semester=request.target_semester,
+        past_performance=request.past_performance,
     )
 
 

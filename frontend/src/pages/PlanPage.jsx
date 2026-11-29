@@ -260,23 +260,37 @@ function RecommendedUnits({ view, onShare, selected, onSelect }) {
       </div>
       <ol className="unit-rows">
         {view.current.map((u, i) => (
-          <UnitRow key={u.code} unit={u} index={i + 1} view={view} selected={selected === u.code} onSelect={onSelect} />
+          <UnitRow
+            key={u.code}
+            unit={u}
+            index={u.rank ?? i + 1}
+            load={load}
+            view={view}
+            selected={selected === u.code}
+            onSelect={onSelect}
+          />
         ))}
-        {Array.from({ length: view.currentElectives }, (_, i) => (
-          <li key={`elective-${i}`} className="unit-row unit-row--free">
-            <span className="index" aria-hidden="true">
-              {view.current.length + i + 1}
-            </span>
-            <div className="unit-row__body">
-              <p className="unit-row__title">
-                <span className="unit-row__name">Elective of your choice</span>
-                <Badge>Elective</Badge>
-              </p>
-              <p className="unit-row__reason">A free slot. Pick any elective whose prerequisites you meet.</p>
-            </div>
-            <span className="unit-row__cp hide-mobile">12.5 cp</span>
-          </li>
-        ))}
+        {Array.from({ length: view.currentElectives }, (_, i) => {
+          const slotRank = view.current.length + i + 1;
+          return (
+            <li key={`elective-${i}`} className="unit-row unit-row--free">
+              <span className="index" aria-hidden="true">
+                {slotRank}
+              </span>
+              <div className="unit-row__body">
+                <p className="unit-row__title">
+                  <span className="unit-row__name">Elective of your choice</span>
+                  <Badge>Elective</Badge>
+                  {load === 4 &&
+                    view.current.length + view.currentElectives >= 4 &&
+                    (slotRank <= 3 ? <Badge tone="success">Top 3 priority</Badge> : <Badge>Optional 4th unit</Badge>)}
+                </p>
+                <p className="unit-row__reason">A free slot. Pick any elective whose prerequisites you meet.</p>
+              </div>
+              <span className="unit-row__cp hide-mobile">12.5 cp</span>
+            </li>
+          );
+        })}
       </ol>
       <div className="card__foot">
         <p className="t-caption c-muted row gap-6">
@@ -291,12 +305,8 @@ function RecommendedUnits({ view, onShare, selected, onSelect }) {
   );
 }
 
-function UnitRow({ unit: u, index, view, selected, onSelect }) {
-<<<<<<< Updated upstream
+function UnitRow({ unit: u, index, load, view, selected, onSelect }) {
   const { addSwap, profile, discussUnitInChat } = useAppState();
-=======
-  const { addSwap, profile } = useAppState();
->>>>>>> Stashed changes
   const [open, setOpen] = useState(false);
   const [swapping, setSwapping] = useState(false);
   const status = (c) =>
@@ -324,6 +334,9 @@ function UnitRow({ unit: u, index, view, selected, onSelect }) {
           {u.retake && <Badge tone="retake" />}
           {u.critical && <Badge tone="brand">Critical path</Badge>}
           {!u.retake && <Badge>{categoryLabel(u.category)}</Badge>}
+          {load === 4 &&
+            view.current.length + view.currentElectives >= 4 &&
+            (u.is_top_3 ? <Badge tone="success">Top 3 priority</Badge> : <Badge>Optional 4th unit</Badge>)}
         </p>
         <p className="unit-row__reason">{u.reason}</p>
         {open && (
@@ -373,12 +386,9 @@ function UnitRow({ unit: u, index, view, selected, onSelect }) {
       </div>
       <span className="unit-row__cp hide-mobile">{cp(u.cp)}</span>
       <div className="unit-row__actions hide-mobile">
-<<<<<<< Updated upstream
         <Button variant="ghost" onClick={() => discussUnitInChat(u.code, u.name)}>
           Discuss in Chat
         </Button>
-=======
->>>>>>> Stashed changes
         <Button variant="ghost" onClick={() => setSwapping((v) => !v)} aria-expanded={swapping}>
           Swap
         </Button>
@@ -474,15 +484,9 @@ function PrerequisitePath({ code, view, profile }) {
 }
 
 function NotYetEligible({ units: all, start }) {
-<<<<<<< Updated upstream
   // Units this semester unlocks for next term come first, then blocked ones, then those that open later.
   const isNext = (u) => u.from && termKey(u.from) === termKey(addTerms(start, 1));
   const units = [...all.filter(isNext), ...all.filter((u) => !u.from), ...all.filter((u) => u.from && !isNext(u))];
-=======
-  // Units this semester unlocks for next term come first; blocked ones follow.
-  const next = all.filter((u) => u.from && termKey(u.from) === termKey(addTerms(start, 1)));
-  const units = [...next, ...all.filter((u) => !u.from)];
->>>>>>> Stashed changes
   if (!units.length) return null;
   return (
     <section className="card hide-mobile" aria-labelledby="nye-title">
@@ -671,11 +675,7 @@ function EmptyPlan({ onStart, onEdit }) {
 }
 
 function ShareDialog({ onClose }) {
-<<<<<<< Updated upstream
   const { profile, start, load, swaps, savePlan } = useAppState();
-=======
-  const { profile, start, load, savePlan } = useAppState();
->>>>>>> Stashed changes
   const [state, setState] = useState({ status: 'loading' });
   const [copied, setCopied] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -684,12 +684,8 @@ function ShareDialog({ onClose }) {
     let live = true;
     savePlan();
     setState({ status: 'loading' });
-<<<<<<< Updated upstream
     // Swaps go too, so the advisor sees the same semesters as the student.
     api.sharePlan({ ...profile, start: termKey(start), load, swaps }).then(
-=======
-    api.sharePlan({ ...profile, start: termKey(start), load }).then(
->>>>>>> Stashed changes
       (d) => live && setState({ status: 'done', code: d.code }),
       (error) => live && setState({ status: 'error', error })
     );

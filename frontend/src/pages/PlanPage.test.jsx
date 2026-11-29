@@ -61,9 +61,12 @@ describe('PlanPage', () => {
     const user = userEvent.setup();
     renderWithState(<PlanPage />);
     await screen.findByText('All 3 units meet their prerequisites.', {}, { timeout: 3000 });
+    expect(screen.queryByText('Top 3 priority')).not.toBeInTheDocument();
     await user.selectOptions(screen.getAllByRole('combobox', { name: /Load/ })[0], '4');
     expect(screen.getByText('Taking 4 units needs approval from the Academic Office.')).toBeInTheDocument();
     await waitFor(() => expect(api.recommend).toHaveBeenLastCalledWith(mock.SAMPLE_PROFILE, 4));
+    expect(await screen.findByText('Optional 4th unit', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getAllByText('Top 3 priority')).toHaveLength(3);
     expect(screen.getAllByText('Not saved yet')[0]).toBeInTheDocument();
   });
 
@@ -126,11 +129,7 @@ describe('PlanPage', () => {
     await user.click(screen.getByRole('button', { name: 'Share with advisor' }));
     expect(await screen.findByText('A7-3K')).toBeInTheDocument();
     const sent = api.sharePlan.mock.calls[0][0];
-<<<<<<< Updated upstream
     expect(Object.keys(sent).sort()).toEqual(['load', 'major', 'start', 'swaps', 'units']);
-=======
-    expect(Object.keys(sent).sort()).toEqual(['load', 'major', 'start', 'units']);
->>>>>>> Stashed changes
   });
 
   it('explains that sharing is not on the server yet when it returns 404', async () => {
@@ -142,7 +141,6 @@ describe('PlanPage', () => {
     await user.click(screen.getByRole('button', { name: 'Share with advisor' }));
     expect(await screen.findByText(/Plan sharing is not available on this server yet\./)).toBeInTheDocument();
   });
-<<<<<<< Updated upstream
 
   it('keeps EditUnitsDialog open when toggling statuses inside and closes on outer backdrop click', async () => {
     const user = userEvent.setup();
@@ -164,6 +162,4 @@ describe('PlanPage', () => {
     await user.click(scrim);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
-=======
->>>>>>> Stashed changes
 });

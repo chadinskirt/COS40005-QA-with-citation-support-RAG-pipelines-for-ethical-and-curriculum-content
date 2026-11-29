@@ -47,45 +47,64 @@ const mock = (fn, ...args) => import('./mock.js').then((m) => m[fn](...args));
 
 const titleCase = (s) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
+export function resolvePdfUrl(rawUrl, sourceFile) {
+  for (const candidate of [rawUrl, sourceFile]) {
+    if (!candidate || typeof candidate !== 'string') continue;
+    const trimmed = candidate.trim();
+    if (!trimmed) continue;
+    if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/api/documents/')) return trimmed;
+    if (/\.pdf(?:$|[?#])/i.test(trimmed)) {
+      const cleanPath = trimmed.split(/[?#]/)[0];
+      const basename = cleanPath.split(/[\\/]/).pop();
+      if (basename) return `/api/documents/${encodeURIComponent(basename)}`;
+    }
+  }
+  return rawUrl ?? null;
+}
+
+export function sanitizeExcerpt(text) {
+  if (!text || typeof text !== 'string') return '';
+  return text
+    .replace(/^Unit [A-Z]{3}\d{5}[^\n]*:\s*/i, '')
+    .replace(/^(?:-\s*(?:version|doc_id|source)\s*:[^\n]*\n?)+/gi, '')
+    .replace(/\[Page\s+\d+\]\s*/gi, '')
+    .trim();
+}
+
 // Accepts the v1.2 shape { doc, section, page, quote, url, outline_date }, the v1.1 shape
 // { doc, section, page, snippet, similarity } and today's backend { source_file, text_snippet, similarity_score }.
 export function normalizeCitation(c) {
   if (c.source_file) {
-    const [, code, section] = /^(\S+)\s*(?:\((.+)\))?$/.exec(c.source_file.trim()) ?? [];
+    const basename = c.source_file.trim().split(/[\\/]/).pop();
+    const [, code, section] = /^(\S+)\s*(?:\((.+)\))?$/.exec(basename) ?? [];
+    const resolvedUrl = resolvePdfUrl(c.document_url ?? c.url, c.source_file);
+    const cleanedQuote = sanitizeExcerpt(c.content ?? c.text_snippet ?? c.snippet ?? c.quote ?? '');
     return {
-      doc: code && /^[A-Z]{3}\d{5}$/.test(code) ? `${code} Unit Outline` : c.source_file,
-<<<<<<< Updated upstream
+      doc: code && /^[A-Z]{3}\d{5}$/.test(code) ? `${code} Unit Outline` : basename,
       section: c.section ?? (section ? titleCase(section) : null),
       page: c.page_number ?? c.page ?? null,
       date: c.outline_date ?? null,
-      // Chunks start with "Unit CODE - Title (key):"; the passage is what follows.
-      quote: (c.content ?? c.text_snippet ?? c.snippet ?? c.quote ?? '').replace(/^Unit [A-Z]{3}\d{5}[^\n]*:\n/, '').trim(),
-      url: c.document_url ?? c.url ?? null,
-      ...(c.document_url
+      quote: cleanedQuote,
+      url: resolvedUrl,
+      ...(resolvedUrl || c.document_url
         ? {
-            document_url: c.document_url,
-            source_file: c.source_file,
+            document_url: resolvedUrl,
+            source_file: basename,
             unit_code: c.unit_code ?? (code && /^[A-Z]{3}\d{5}$/.test(code) ? code : null),
             similarity: c.similarity ?? c.similarity_score ?? null,
           }
         : {}),
-=======
-      section: section ? titleCase(section) : null,
-      page: null,
-      date: null,
-      // Chunks start with "Unit CODE - Title (key):"; the passage is what follows.
-      quote: (c.text_snippet ?? '').replace(/^Unit [A-Z]{3}\d{5}[^\n]*:\n/, '').trim(),
-      url: null,
->>>>>>> Stashed changes
     };
   }
+  const resolvedUrl = resolvePdfUrl(c.document_url ?? c.url, null);
   return {
     doc: c.doc ?? 'Source',
     section: c.section ?? null,
     page: c.page ?? null,
     date: c.outline_date ?? null,
-    quote: c.quote ?? c.snippet ?? null,
-    url: c.url ?? null,
+    quote: sanitizeExcerpt(c.quote ?? c.snippet ?? ''),
+    url: resolvedUrl,
+    ...(resolvedUrl ? { document_url: resolvedUrl } : {}),
     kind: c.kind ?? 'outline',
     table: c.table ?? null,
   };
@@ -117,6 +136,24 @@ export function planBody(profile, load) {
   };
 }
 
+export function normalizeRecommend(r) {
+  if (!r?.semesters?.length) return r;
+  return {
+    ...r,
+    semesters: r.semesters.map((s) => ({
+      ...s,
+      units: (s.units ?? []).map((u, i) => {
+        const rank = u.rank ?? i + 1;
+        return {
+          ...u,
+          rank,
+          is_top_3: u.is_top_3 ?? rank <= 3,
+        };
+      }),
+    })),
+  };
+}
+
 export const api = {
   /** GET /api/majors */
   getMajors: async () => {
@@ -131,9 +168,9 @@ export const api = {
     return { ...data, units: mergeUnitsForMajor(major, data?.units ?? []) };
   },
   /** POST /api/recommend */
-  recommend: (profile, load) => {
+  recommend: async (profile, load) => {
     const body = planBody(profile, load);
-    return USE_MOCK ? mock('recommend', body) : request('POST', '/recommend', body);
+    return normalizeRecommend(USE_MOCK ? await mock('recommend', body) : await request('POST', '/recommend', body));
   },
   /** POST /api/chat. scope: 'outlines' | 'plan' | 'grades'. plan is sent only when the student allows it. */
   chat: async (question, history = [], { scope = ['outlines'], plan = null } = {}) => {

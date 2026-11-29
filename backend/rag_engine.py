@@ -295,6 +295,7 @@ def get_chat_response(
                         unit_code=code,
                         embedder=_get_embedder(),
                         top_k=int(args.get("top_k") or 6),
+                        prioritize_prerequisites=("prerequisites" in (preferred_sections or [])),
                     )
                     if res.get("found") and "Syllabus Retriever" not in tool_calls_used:
                         tool_calls_used.append("Syllabus Retriever")
@@ -368,6 +369,22 @@ def get_chat_response(
 
         student_context = _build_student_context(db, student_id, target_unit)
         curriculum_context = _build_curriculum_context(db)
+        if target_unit and target_unit in ingested_codes and "prerequisites" in (preferred_sections or []):
+            unit_prereqs = (
+                db.execute(select(Prerequisite).where(Prerequisite.dependent_code == target_unit))
+                .scalars()
+                .all()
+            )
+            verified_prereqs = [
+                f"{p.prerequisite_code} ({(p.rule_type or 'AND').upper()})"
+                for p in unit_prereqs
+                if p.prerequisite_code and p.prerequisite_code.upper() in ingested_codes
+            ]
+            if verified_prereqs:
+                curriculum_context = (
+                    f"{curriculum_context}\n\n"
+                    f"Verified Course Prerequisites for {target_unit}: {', '.join(verified_prereqs)}"
+                )
         valid_codes = set(ingested_codes)
         valid_codes.update(c.get("unit_code", "").upper() for c in merged_citations if c.get("unit_code"))
         if rec_payload:

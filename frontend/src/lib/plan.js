@@ -202,29 +202,46 @@ export function buildPlanView(response, profile, { start, load = STANDARD_LOAD, 
     category: category(code),
   });
 
-  const current = (semesters[0] ?? []).map((code) => {
-    const u = unit(code);
-    // Dependents in plan order, so the reason names the next one first.
-    const order = (c) => semesters.findIndex((s) => s.includes(c));
-    const deps = [...dependentsOf(code, gating, remaining)].sort((x, y) => order(x) - order(y) || x.localeCompare(y));
-    const direct = gating.filter((e) => e.source === code && remaining.has(e.target)).map((e) => e.target);
-    return {
-      ...u,
-      unlocks: deps.length,
-      dependents: direct,
-      critical: code === lead && depth(code) > 2,
-      reason: reasonFor(u, {
-        profile,
-        edges,
-        majorId: response.major?.id,
-        majorName: response.major?.name,
+  const firstSemMeta = Object.fromEntries(
+    (response.semesters?.[0]?.units ?? []).map((u, i) => [
+      u.code,
+      {
+        rank: u.rank ?? i + 1,
+        is_top_3: u.is_top_3 ?? (u.rank ?? i + 1) <= 3,
+      },
+    ])
+  );
+
+  const current = (semesters[0] ?? [])
+    .map((code, i) => {
+      const u = unit(code);
+      const meta = firstSemMeta[code];
+      const rank = meta?.rank ?? i + 1;
+      const is_top_3 = meta?.is_top_3 ?? rank <= 3;
+      // Dependents in plan order, so the reason names the next one first.
+      const order = (c) => semesters.findIndex((s) => s.includes(c));
+      const deps = [...dependentsOf(code, gating, remaining)].sort((x, y) => order(x) - order(y) || x.localeCompare(y));
+      const direct = gating.filter((e) => e.source === code && remaining.has(e.target)).map((e) => e.target);
+      return {
+        ...u,
+        rank,
+        is_top_3,
         unlocks: deps.length,
-        firstDependent: deps[0],
-      }),
-      prereqs: prereqsOf(code, edges),
-      swaps: swapOptions(semesters, code, base, edges).map(unit),
-    };
-  });
+        dependents: direct,
+        critical: code === lead && depth(code) > 2,
+        reason: reasonFor(u, {
+          profile,
+          edges,
+          majorId: response.major?.id,
+          majorName: response.major?.name,
+          unlocks: deps.length,
+          firstDependent: deps[0],
+        }),
+        prereqs: prereqsOf(code, edges),
+        swaps: swapOptions(semesters, code, base, edges).map(unit),
+      };
+    })
+    .sort((a, b) => a.rank - b.rank);
 
   // Planned for later because a prerequisite is still missing today. `from` is the first term the
   // missing prerequisites allow, which can be earlier than where the planner put the unit.

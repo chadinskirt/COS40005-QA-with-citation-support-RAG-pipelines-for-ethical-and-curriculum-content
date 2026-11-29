@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { resolvePdfUrl, sanitizeExcerpt } from '../api/client.js';
 import { API_BASE } from '../config.js';
 import Icon from './Icon.jsx';
 import MarkdownContent from './MarkdownContent.jsx';
@@ -7,11 +8,12 @@ const citationSource = (c) =>
     .filter(Boolean)
     .join(' · ');
 
-function resolveDocumentUrl(documentUrl) {
-  if (!documentUrl) return null;
-  if (/^https?:\/\//i.test(documentUrl)) return documentUrl;
+function resolveDocumentUrl(citation) {
+  const path = resolvePdfUrl(citation?.document_url || citation?.url, citation?.source_file);
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
   const baseOrigin = API_BASE.replace(/\/api\/?$/, '');
-  return `${baseOrigin}${documentUrl.startsWith('/') ? '' : '/'}${documentUrl}`;
+  return `${baseOrigin}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
 export default function DocumentViewerDrawer({
@@ -23,23 +25,27 @@ export default function DocumentViewerDrawer({
   onClose,
 }) {
   const [excerptOpen, setExcerptOpen] = useState(true);
+  const viewerRef = useRef(null);
+
+  useEffect(() => {
+    if (citation) viewerRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [citation, index]);
 
   if (!citation) return null;
 
   const sim = citation.similarity ?? citation.similarity_score;
-  const excerpt = citation.content || citation.snippet || citation.text_snippet || citation.quote || '';
-  const resolvedUrl = resolveDocumentUrl(citation.document_url || citation.url);
+  const excerpt = sanitizeExcerpt(citation.content || citation.snippet || citation.text_snippet || citation.quote || '');
+  const resolvedUrl = resolveDocumentUrl(citation);
   const isPdf = Boolean(resolvedUrl && /\.pdf(?:$|[?#])/i.test(resolvedUrl));
-  const pdfHash = isPdf
-    ? `#toolbar=1&navpanes=0${citation.page_number != null ? `&page=${citation.page_number}` : ''}`
-    : '';
+  const pageNum = citation.page_number ?? citation.page;
+  const pdfHash = isPdf ? `#toolbar=1&navpanes=0${pageNum != null ? `&page=${pageNum}` : ''}` : '';
   const iframeSrc = isPdf ? `${resolvedUrl}${pdfHash}` : null;
   const total = citations.length || 1;
   const hasPrev = index > 1 && citations[index - 2];
   const hasNext = index < total && citations[index];
 
   return (
-    <div className="card card--compact card--selected doc-viewer" data-selected-citation={index}>
+    <div ref={viewerRef} className="card card--compact card--selected doc-viewer" data-selected-citation={index}>
       <div className="doc-viewer__header">
         <div className="row wrap gap-2">
           {citation.unit_code && <span className="cat-pill cat-pill--core t-caption t-mono">{citation.unit_code}</span>}

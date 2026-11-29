@@ -60,7 +60,9 @@ describe('ChatPage', () => {
     expect(screen.getByText('Searched 3 unit outlines')).toBeInTheDocument();
     expect(screen.getByText('2.1 s')).toBeInTheDocument();
     expect(within(screen.getByRole('complementary', { name: 'Sources' })).getByText('2 sources')).toBeInTheDocument();
-    // The first source opens by default; [2] opens the second.
+    // All sources start collapsed by default; [1] or [2] opens the matching source.
+    expect(screen.queryByText('"Pre-requisites: COS20007"')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Source 1' }));
     expect(screen.getByText('"Pre-requisites: COS20007"')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Source 2' }));
     expect(screen.getByText('"Assignment 1 20%"')).toBeInTheDocument();
@@ -101,7 +103,6 @@ describe('ChatPage', () => {
     expect(api.chat.mock.calls[2][2].plan).toBeFalsy();
   });
 
-<<<<<<< Updated upstream
   it('opens DocumentViewerDrawer with PDF iframe when an inline citation pill is clicked and closes cleanly', async () => {
     api.chat.mockResolvedValue(
       normalizeChat({
@@ -136,8 +137,12 @@ describe('ChatPage', () => {
     await ask(user, 'Show breakdown');
     expect(await screen.findByRole('table')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Close document viewer' }));
+    // All source cards start collapsed by default when a new answer arrives
     expect(screen.queryByText('Source [1] Excerpt')).not.toBeInTheDocument();
+    const sourcesAside = screen.getByRole('complementary', { name: 'Sources' });
+    within(sourcesAside)
+      .getAllByRole('button')
+      .forEach((btn) => expect(btn).toHaveAttribute('aria-expanded', 'false'));
 
     await user.click(screen.getByRole('button', { name: 'Source 2' }));
     expect(screen.getByText('Source [2] Excerpt')).toBeInTheDocument();
@@ -153,8 +158,6 @@ describe('ChatPage', () => {
     expect(screen.queryByText('Source [2] Excerpt')).not.toBeInTheDocument();
   });
 
-=======
->>>>>>> Stashed changes
   it('shows the out-of-scope card, not an error, and lets the student rephrase', async () => {
     api.chat.mockResolvedValue(ABSTAIN('OUT_OF_SCOPE'));
     const user = userEvent.setup();
@@ -233,5 +236,40 @@ describe('ChatPage', () => {
     await user.click(screen.getByRole('button', { name: 'New chat' }));
     expect(screen.queryByText(/Not yet/)).not.toBeInTheDocument();
     expect(screen.getByText('Ask about a unit, a prerequisite or your plan')).toBeInTheDocument();
+  });
+
+  it('opens DocumentViewerDrawer with resolved /api/documents URL when View PDF is clicked', async () => {
+    api.chat.mockResolvedValue(
+      normalizeChat({
+        answer: 'SWE30003 requires COS20007 and 150 Credit Points [1].',
+        abstained: false,
+        citations: [
+          {
+            source_file: '/mnt/d/repo/doc/Archive/SWE30003 Unit Outline_May 2026.pdf',
+            unit_code: 'SWE30003',
+            section: 'prerequisites',
+            page_number: 2,
+            content:
+              'Unit SWE30003 (pdf_header):\n- version: 1.1\n- doc_id: 8\n- source: /mnt/d/file.pdf\nPre-requisites: COS20007 Object Oriented Programming AND 150 Credit Points',
+          },
+        ],
+      })
+    );
+    const user = userEvent.setup();
+    renderWithState(<ChatPage />);
+    await ask(user, 'What are the prerequisites for SWE30003?');
+    expect(await screen.findByText(/SWE30003 requires COS20007/)).toBeInTheDocument();
+
+    // Collapsed by default: drawer is closed until the user expands the card and clicks View PDF
+    expect(document.querySelector('iframe.doc-viewer__frame')).not.toBeInTheDocument();
+    const sourcesAside = screen.getByRole('complementary', { name: 'Sources' });
+    await user.click(within(sourcesAside).getByRole('button', { name: /SWE30003 Unit Outline/i }));
+
+    await user.click(screen.getByRole('button', { name: 'View PDF' }));
+    const frame = document.querySelector('iframe.doc-viewer__frame');
+    expect(frame).toBeInTheDocument();
+    expect(frame.getAttribute('src')).toContain('/api/documents/SWE30003%20Unit%20Outline_May%202026.pdf');
+    expect(frame.getAttribute('src')).toContain('page=2');
+    expect(screen.queryByText(/version: 1\.1/)).not.toBeInTheDocument();
   });
 });

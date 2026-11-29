@@ -103,6 +103,20 @@ def build_curriculum_graph(db, ingested_codes: Optional[Set[str]] = None) -> nx.
     return G
 
 
+def _get_major_specific_codes(db, major_id: str, catalog_keys: Set[str]) -> Set[str]:
+    """Returns explicit major and catalogue-mapped unit codes present in the ingested catalog."""
+    catalogue_ids = MAJOR_TO_CATALOGUE_IDS.get(major_id, [major_id])
+    mapped_rows = (
+        db.query(CatalogueMapping)
+        .filter(CatalogueMapping.catalogue_id.in_(catalogue_ids))
+        .all()
+    )
+    major_key = major_id.lower() if isinstance(major_id, str) else major_id
+    explicit_major = MAJOR_UNIT_CODES.get(major_key, set())
+    mapped_codes = {row.course_code for row in mapped_rows if row.course_code in catalog_keys}
+    return (explicit_major | mapped_codes) & catalog_keys
+
+
 # 1. Fetch live data from PostgreSQL and build DAG
 def load_curriculum(db, major_id: str):
     """Builds the prerequisite DAG and filters curriculum units strictly to ingested syllabi."""
@@ -123,18 +137,10 @@ def load_curriculum(db, major_id: str):
     G.add_nodes_from(catalog.keys())
 
     # Filter using Core + Major + Elective + CatalogueMapping (strictly closed-world against seeded catalog)
-    catalogue_ids = MAJOR_TO_CATALOGUE_IDS.get(major_id, [major_id])
-    mapped_rows = (
-        db.query(CatalogueMapping)
-        .filter(CatalogueMapping.catalogue_id.in_(catalogue_ids))
-        .all()
-    )
-    major_key = major_id.lower() if isinstance(major_id, str) else major_id
-    explicit_major = MAJOR_UNIT_CODES.get(major_key, set())
-    mapped_codes = {row.course_code for row in mapped_rows if row.course_code in catalog}
+    major_specific = _get_major_specific_codes(db, major_id, set(catalog.keys()))
 
-    if explicit_major or mapped_codes:
-        major_curriculum = (CS_CORE_CODES | explicit_major | mapped_codes | ELECTIVE_UNIT_CODES) & set(catalog.keys())
+    if major_specific:
+        major_curriculum = (CS_CORE_CODES | major_specific | ELECTIVE_UNIT_CODES) & set(catalog.keys())
         # Include any upstream prerequisites required to unlock units in this curriculum
         ancestors: Set[str] = set()
         for unit in major_curriculum:
@@ -366,6 +372,7 @@ def allocate_semester(
             "credit_points": details["credit_points"],
             "description": descriptions.get(unit, f"{details['name']} ({details['credit_points']} credit points)."),
             "rank": rank,
+            "is_top_3": rank <= 3,
             "is_retake": is_retake,
             "status": "Retake Required" if is_retake else "Recommended",
             "reason": reason,
@@ -457,6 +464,218 @@ def _serialize_dag_graph(
     return {"nodes": nodes, "edges": edges}
 
 
+def finalize_plan_reporting(
+    G: nx.DiGraph,
+    major_curriculum: Set[str],
+    catalog: Dict[str, Any],
+    remaining_before_selection: Set[str],
+    selected_codes: Set[str],
+    already_satisfied: Set[str],
+    completed: Set[str],
+    enrolled_set: Set[str],
+    failed_set: Set[str],
+) -> Dict[str, Any]:
+    """Computes blocked_units and dag_graph relative to the actual selected semester units."""
+    remaining_after = remaining_before_selection - selected_codes
+    blocked = get_blocked_units(G, remaining_after, already_satisfied, catalog)
+    blocked_codes = {b["code"] for b in blocked}
+    dag_graph = _serialize_dag_graph(
+        G=G,
+        major_curriculum=major_curriculum,
+        catalog=catalog,
+        passed_set=completed,
+        enrolled_set=enrolled_set,
+        failed_set=failed_set,
+        blocked_codes=blocked_codes,
+    )
+    return {"blocked_units": blocked, "dag_graph": dag_graph}
+
+
+CATEGORY_PRIORITY_WEIGHT = {
+    "retake": 1000.0,
+    "core": 300.0,
+    "major": 200.0,
+    "elective": 100.0,
+}
+
+GRADE_STRENGTH_DELTA = {
+    "HD": 15.0,
+    "D": 10.0,
+    "C": 4.0,
+    "P": -5.0,
+    "N": -15.0,
+}
+
+
+def compute_heuristic_score(
+    category: str,
+    unlocks_count: int,
+    prerequisites_met: List[str],
+    grade_map: Optional[Dict[str, Optional[str]]] = None,
+) -> float:
+    """Deterministic Stage 2 heuristic prior combining retake, critical-path, category, and prereq grades."""
+    score = CATEGORY_PRIORITY_WEIGHT.get(category, 100.0) + (unlocks_count * 50.0)
+    if grade_map and prerequisites_met:
+        deltas = [
+            GRADE_STRENGTH_DELTA[str(grade_map[p]).strip().upper()]
+            for p in prerequisites_met
+            if grade_map.get(p) and str(grade_map[p]).strip().upper() in GRADE_STRENGTH_DELTA
+        ]
+        if deltas:
+            score += sum(deltas) / len(deltas)
+    return round(score, 2)
+
+
+def build_eligible_pool_and_plan(
+    db,
+    major_id: str,
+    completed_codes: List[str],
+    failed_codes: Optional[List[str]] = None,
+    enrolled_codes: Optional[List[str]] = None,
+    units_per_semester: int = 3,
+    past_performance: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """
+    Stage 1 & 2 DAG + Heuristic planner: computes all prerequisite-eligible candidate units
+    with structured critical-path and heuristic_score metadata, plus deterministic fallback plan.
+    """
+    G, catalog, major_curriculum = load_curriculum(db, major_id)
+    validate_curriculum(G, catalog)
+
+    normalized_completed = list(dict.fromkeys(c.strip().upper() for c in completed_codes if c.strip()))
+    completed = set(normalized_completed)
+
+    if not completed.issubset(catalog):
+        unknown = sorted(completed - set(catalog.keys()))
+        raise ValueError(f"Unknown completed course codes: {unknown}")
+
+    normalized_failed = list(
+        dict.fromkeys(
+            c.strip().upper()
+            for c in (failed_codes or [])
+            if c.strip() and c.strip().upper() in catalog and c.strip().upper() not in completed
+        )
+    )
+    failed_set = set(normalized_failed)
+
+    normalized_enrolled = list(
+        dict.fromkeys(
+            c.strip().upper()
+            for c in (enrolled_codes or [])
+            if c.strip() and c.strip().upper() in catalog and c.strip().upper() not in completed
+        )
+    )
+    enrolled_set = set(normalized_enrolled)
+
+    grade_map: Dict[str, Optional[str]] = {}
+    for item in (past_performance or []):
+        code = str(item.get("unit_code") or "").strip().upper()
+        if code:
+            grade_map[code] = item.get("grade")
+
+    # Both passed and currently enrolled units satisfy prerequisites for upcoming semesters
+    already_satisfied = completed | enrolled_set
+    remaining_before = (major_curriculum | failed_set) - already_satisfied
+    scheduled = already_satisfied.copy()
+
+    semesters = []
+    eligible_pool: List[Dict[str, Any]] = []
+    selected_codes: Set[str] = set()
+
+    if remaining_before:
+        candidates = generate_candidates(G, remaining_before, scheduled)
+        if candidates:
+            ranked, scores = rank_candidates(G, candidates, remaining_before, failed_set=failed_set)
+            max_units = max(1, units_per_semester)
+            descriptions = _load_unit_descriptions(db, ranked, catalog)
+            major_specific = _get_major_specific_codes(db, major_id, set(catalog.keys()))
+
+            for code in ranked:
+                if code in failed_set:
+                    category = "retake"
+                elif code in CS_CORE_CODES:
+                    category = "core"
+                elif code in major_specific:
+                    category = "major"
+                else:
+                    category = "elective"
+                unlocks_units = sorted(nx.descendants(G, code) & remaining_before)
+                prerequisites_met = sorted(p for p in G.predecessors(code) if p in scheduled)
+                h_score = compute_heuristic_score(
+                    category=category,
+                    unlocks_count=len(unlocks_units),
+                    prerequisites_met=prerequisites_met,
+                    grade_map=grade_map,
+                )
+                eligible_pool.append({
+                    "unit_code": code,
+                    "unit_name": catalog[code]["name"],
+                    "credit_points": catalog[code]["credit_points"],
+                    "category": category,
+                    "unlocks_count": len(unlocks_units),
+                    "unlocks_units": unlocks_units,
+                    "prerequisites_met": prerequisites_met,
+                    "heuristic_score": h_score,
+                    "description": descriptions.get(code, _default_unit_description(catalog[code]["name"])),
+                })
+
+            eligible_pool.sort(key=lambda u: (-u["heuristic_score"], u["unit_code"]))
+            heuristic_ranked = [u["unit_code"] for u in eligible_pool]
+
+            semester, selected = allocate_semester(
+                heuristic_ranked,
+                catalog,
+                scores,
+                1,
+                max_units=max_units,
+                failed_set=failed_set,
+                descriptions=descriptions,
+            )
+            semesters.append(semester)
+            selected_codes = set(selected)
+
+    reporting = finalize_plan_reporting(
+        G=G,
+        major_curriculum=major_curriculum,
+        catalog=catalog,
+        remaining_before_selection=remaining_before,
+        selected_codes=selected_codes,
+        already_satisfied=already_satisfied,
+        completed=completed,
+        enrolled_set=enrolled_set,
+        failed_set=failed_set,
+    )
+    display_name = MAJOR_DISPLAY_NAMES.get(major_id, major_id.replace("-", " ").title())
+
+    plan = {
+        "major": {
+            "id": major_id,
+            "name": display_name,
+        },
+        "semesters": semesters,
+        "blocked_units": reporting["blocked_units"],
+        "violations": 0,
+        "completed_units": normalized_completed,
+        "failed_units": normalized_failed,
+        "enrolled_units": normalized_enrolled,
+        "dag_graph": reporting["dag_graph"],
+    }
+    return {
+        "eligible_pool": eligible_pool,
+        "plan": plan,
+        "catalog": catalog,
+        "reporting_ctx": {
+            "G": G,
+            "major_curriculum": major_curriculum,
+            "remaining_before": remaining_before,
+            "already_satisfied": already_satisfied,
+            "completed": completed,
+            "enrolled_set": enrolled_set,
+            "failed_set": failed_set,
+        },
+    }
+
+
 def generate_study_plan(
     major_id: str,
     completed_codes: List[str],
@@ -465,88 +684,14 @@ def generate_study_plan(
     units_per_semester: int = 3,
 ) -> Dict[str, Any]:
     db = SessionLocal()
-
     try:
-        # 1. Load data
-        G, catalog, major_curriculum = load_curriculum(db, major_id)
-
-        # 2. Validate curriculum
-        validate_curriculum(G, catalog)
-
-        normalized_completed = list(dict.fromkeys(c.strip().upper() for c in completed_codes if c.strip()))
-        completed = set(normalized_completed)
-
-        if not completed.issubset(catalog):
-            unknown = sorted(completed - set(catalog.keys()))
-            raise ValueError(f"Unknown completed course codes: {unknown}")
-
-        normalized_failed = [
-            c.strip().upper()
-            for c in (failed_codes or [])
-            if c.strip() and c.strip().upper() in catalog and c.strip().upper() not in completed
-        ]
-        failed_set = set(normalized_failed)
-
-        normalized_enrolled = [
-            c.strip().upper()
-            for c in (enrolled_codes or [])
-            if c.strip() and c.strip().upper() in catalog and c.strip().upper() not in completed
-        ]
-        enrolled_set = set(normalized_enrolled)
-
-        # Both passed and currently enrolled units satisfy prerequisites for upcoming semesters
-        already_satisfied = completed | enrolled_set
-        remaining = (major_curriculum | failed_set) - already_satisfied
-        scheduled = already_satisfied.copy()
-
-        semesters = []
-
-        # 3. Cap recommendations to the current / immediate next semester only
-        if remaining:
-            candidates = generate_candidates(G, remaining, scheduled)
-            if candidates:
-                ranked, scores = rank_candidates(G, candidates, remaining, failed_set=failed_set)
-                max_units = max(1, units_per_semester)
-                descriptions = _load_unit_descriptions(db, ranked[:max_units], catalog)
-                semester, selected = allocate_semester(
-                    ranked,
-                    catalog,
-                    scores,
-                    1,
-                    max_units=max_units,
-                    failed_set=failed_set,
-                    descriptions=descriptions,
-                )
-                semesters.append(semester)
-                scheduled.update(selected)
-                remaining.difference_update(selected)
-
-        # 4. Reporting (evaluate blocked status against already_satisfied so downstream units stay visible)
-        blocked = get_blocked_units(G, remaining, already_satisfied, catalog)
-        blocked_codes = {b["code"] for b in blocked}
-        display_name = MAJOR_DISPLAY_NAMES.get(major_id, major_id.replace("-", " ").title())
-
-        return {
-            "major": {
-                "id": major_id,
-                "name": display_name,
-            },
-            "semesters": semesters,
-            "blocked_units": blocked,
-            "violations": 0,
-            "completed_units": normalized_completed,
-            "failed_units": normalized_failed,
-            "enrolled_units": normalized_enrolled,
-            "dag_graph": _serialize_dag_graph(
-                G=G,
-                major_curriculum=major_curriculum,
-                catalog=catalog,
-                passed_set=completed,
-                enrolled_set=enrolled_set,
-                failed_set=failed_set,
-                blocked_codes=blocked_codes,
-            ),
-        }
-
+        return build_eligible_pool_and_plan(
+            db=db,
+            major_id=major_id,
+            completed_codes=completed_codes,
+            failed_codes=failed_codes,
+            enrolled_codes=enrolled_codes,
+            units_per_semester=units_per_semester,
+        )["plan"]
     finally:
         db.close()

@@ -59,6 +59,18 @@ KNOWN_UNIT_NAMES = {
 }
 
 
+RAW_METADATA_KEYS = {
+    "pdf_header",
+    "pdf_feature",
+    "xml_feature",
+    "property",
+    "pages",
+    "page_content",
+    "pdf_metadata",
+    "tables",
+}
+
+
 def _extract_syllabus_sections(unit_code: str, unit_data: dict | list | str) -> list[tuple[str, str]]:
     if isinstance(unit_data, str):
         return [("summary", f"{unit_code}: {unit_data.strip()}")] if unit_data.strip() else []
@@ -76,7 +88,7 @@ def _extract_syllabus_sections(unit_code: str, unit_data: dict | list | str) -> 
     header = f"Unit {unit_code}" + (f" - {title}" if title else "")
 
     for key, value in unit_data.items():
-        if value is None or key in {"unit_code", "code", "title", "unit_name", "name"}:
+        if value is None or key in {"unit_code", "code", "title", "unit_name", "name"} or key in RAW_METADATA_KEYS:
             continue
 
         key_lower = key.lower()
@@ -106,6 +118,72 @@ def _extract_syllabus_sections(unit_code: str, unit_data: dict | list | str) -> 
             sections.append((section_label, f"{header} ({key}):\n{formatted}"))
 
     return sections
+
+
+REQUISITE_FIELDS = (
+    "Pre-requisites",
+    "Co-requisites",
+    "Concurrent pre-requisites",
+    "Anti-requisites",
+    "Assumed knowledge",
+)
+
+
+def _extract_requisites_block(pages_text: list[str]) -> str:
+    """Extracts a clean Requisites summary block (Pre-requisites, Co-requisites, etc.) from PDF pages."""
+    for page_idx, raw_page in enumerate(pages_text, start=1):
+        lines = [ln.strip() for ln in raw_page.splitlines() if ln.strip()]
+        req_start = next(
+            (i for i, ln in enumerate(lines) if re.match(r"^requisites\s*:?$", ln, flags=re.IGNORECASE)),
+            None,
+        )
+        if req_start is None:
+            continue
+
+        # Capture lines from Requisites: until Credit Points / Campus / Mode / Aims / Assessment
+        stop_pattern = re.compile(
+            r"^(?:credit\s+points|campus/location|mode\s+of\s+delivery|aims|assessment\s+summary)\b",
+            flags=re.IGNORECASE,
+        )
+        block_lines = []
+        for ln in lines[req_start + 1 :]:
+            if stop_pattern.match(ln):
+                break
+            block_lines.append(ln)
+
+        if not block_lines:
+            continue
+
+        # Group values under each known requisite field
+        field_values: dict[str, list[str]] = {f: [] for f in REQUISITE_FIELDS}
+        current_field: str | None = None
+        i = 0
+        while i < len(block_lines):
+            ln = block_lines[i]
+            # Handle line-wrapped "Concurrent pre-\nrequisites"
+            if ln.lower().endswith("-") and i + 1 < len(block_lines):
+                joined = ln[:-1] + block_lines[i + 1]
+                matched = next((f for f in REQUISITE_FIELDS if joined.lower() == f.lower()), None)
+                if matched:
+                    current_field = matched
+                    i += 2
+                    continue
+            matched = next((f for f in REQUISITE_FIELDS if ln.lower().startswith(f.lower())), None)
+            if matched:
+                current_field = matched
+                rest = ln[len(matched) :].lstrip(" :").strip()
+                if rest:
+                    field_values[current_field].append(rest)
+            elif current_field:
+                field_values[current_field].append(ln)
+            i += 1
+
+        formatted = [
+            f"- {field}: {' '.join(vals) if vals else 'None'}"
+            for field, vals in field_values.items()
+        ]
+        return f"[Page {page_idx}] Requisites:\n" + "\n".join(formatted)
+    return ""
 
 
 def _extract_pdf_unit_data(pdf_path: Path) -> tuple[str | None, dict | None]:
@@ -138,13 +216,21 @@ def _extract_pdf_unit_data(pdf_path: Path) -> tuple[str | None, dict | None]:
         "hurdles": [],
         "summary": [],
     }
+
+    requisites_block = _extract_requisites_block(pages_text)
+    if requisites_block:
+        buckets["prerequisites"].append(requisites_block)
+
     for page_idx, raw_page in enumerate(pages_text, start=1):
         cleaned = re.sub(r"\n{3,}", "\n\n", raw_page).strip()
         if not cleaned:
             continue
         lower = cleaned.lower()
         if any(w in lower for w in ["requisites:", "pre-requisites", "co-requisites"]):
-            buckets["prerequisites"].append(f"[Page {page_idx}]\n{cleaned}")
+            if not requisites_block:
+                buckets["prerequisites"].append(f"[Page {page_idx}]\n{cleaned}")
+            else:
+                buckets["summary"].append(f"[Page {page_idx}]\n{cleaned}")
         elif any(w in lower for w in ["assessment", "hurdle", "pass this unit", "weighting"]):
             if "hurdle" in lower or "minimum standard" in lower:
                 buckets["hurdles"].append(f"[Page {page_idx}]\n{cleaned}")
@@ -173,6 +259,13 @@ def _extract_pdf_unit_data(pdf_path: Path) -> tuple[str | None, dict | None]:
 
 def _load_all_unit_syllabi() -> dict[str, dict | list | str]:
     syllabi_by_code: dict[str, dict | list | str] = {}
+    # Prefer direct PDF extraction from doc/Archive so clean Requisites and prose sections are always present
+    if ARCHIVE_DIR.exists():
+        for pdf_file in sorted(ARCHIVE_DIR.glob("*.pdf")):
+            code, pdf_data = _extract_pdf_unit_data(pdf_file)
+            if code and pdf_data and code not in syllabi_by_code:
+                syllabi_by_code[code] = pdf_data
+
     if JSON_DIR.exists():
         for json_file in sorted(JSON_DIR.glob("*.json")):
             if json_file.name.lower() == "catalogue.json":
@@ -189,17 +282,9 @@ def _load_all_unit_syllabi() -> dict[str, dict | list | str]:
                 if match:
                     code = match.group(0)
 
-            if code:
-                syllabi_by_code[str(code).strip().upper()] = data
-
-    if ARCHIVE_DIR.exists():
-        for pdf_file in sorted(ARCHIVE_DIR.glob("*.pdf")):
-            code_match = re.search(r"[A-Za-z]{3}\d{5}", pdf_file.stem)
-            if code_match and code_match.group(0).upper() in syllabi_by_code:
-                continue
-            code, pdf_data = _extract_pdf_unit_data(pdf_file)
-            if code and pdf_data and code not in syllabi_by_code:
-                syllabi_by_code[code] = pdf_data
+            norm_code = str(code).strip().upper() if code else None
+            if norm_code and norm_code not in syllabi_by_code:
+                syllabi_by_code[norm_code] = data
 
     return syllabi_by_code
 

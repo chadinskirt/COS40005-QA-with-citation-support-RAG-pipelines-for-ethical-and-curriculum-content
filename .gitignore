@@ -2,8 +2,5 @@
 __pycache__/
 *.pyc
 /RAG/external/tokenizers-cpp
-<<<<<<< Updated upstream
-=======
 /doc/chunks/model.safetensors
->>>>>>> Stashed changes
 .agents/
