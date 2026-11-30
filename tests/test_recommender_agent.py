@@ -408,7 +408,7 @@ class RecommenderAgentTests(unittest.TestCase):
                 completed_units=["COS10009"],
                 failed_units=["COS20007"],
                 units_per_semester=2,
-                wam=61.5,
+                gpa=2.2,
                 target_semester="2027-0",
                 past_performance=[
                     {"unit_code": "COS10009", "status": "passed", "grade": "HD"},
@@ -417,7 +417,7 @@ class RecommenderAgentTests(unittest.TestCase):
             )
 
         user_prompt = captured["messages"][1]["content"]
-        self.assertIn('"wam": 61.5', user_prompt)
+        self.assertIn('"gpa": 2.2', user_prompt)
         self.assertIn('"target_semester": "2027-0"', user_prompt)
         self.assertIn('"grade": "HD"', user_prompt)
         self.assertIn('"grade": "N"', user_prompt)
@@ -665,6 +665,25 @@ class RecommenderAgentTests(unittest.TestCase):
         self.assertEqual(res["citations"][0]["section"], "prerequisites")
         self.assertIn("150 Credit Points", res["citations"][0]["content"])
         self.assertIn("Verified Course Prerequisites for SWE30003: COS20007 (AND)", captured_payload["messages"][1]["content"])
+
+    def test_agentic_rf_metadata_and_cold_start_flag(self):
+        db = self._make_hybrid_db()
+        with (
+            patch.object(recommender_agent, "SessionLocal", return_value=db),
+            patch.object(recommender_agent.requests, "post", side_effect=RuntimeError("Ollama offline")),
+        ):
+            res = recommender_agent.recommend_semester_hybrid(
+                major="artificial-intelligence",
+                completed_units=[],
+                units_per_semester=2,
+            )
+
+        self.assertTrue(res["cold_start"])
+        self.assertEqual(res["violations"], 0)
+        units = res["semesters"][0]["units"]
+        self.assertEqual([u["code"] for u in units], ["COS10009", "STA10003"])
+        self.assertTrue(all(isinstance(u.get("rf_score"), float) for u in units))
+        self.assertEqual([u["is_top_3"] for u in units], [True, True])
 
 
 if __name__ == "__main__":

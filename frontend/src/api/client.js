@@ -20,9 +20,9 @@ function toApiError(res, data) {
   return new ApiError(res.status, `HTTP_${res.status}`, message);
 }
 
-async function request(method, path, body) {
+async function request(method, path, body, { timeout = TIMEOUT_MS } = {}) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const res = await fetch(API_BASE + path, {
       method,
@@ -179,4 +179,14 @@ export const api = {
   },
   /** POST /api/plans. Returns { code }. Not in the backend yet (BACKEND_HANDOFF.md, item 6). */
   sharePlan: (plan) => (USE_MOCK ? mock('sharePlan', plan) : request('POST', '/plans', plan)),
+  /** GET /api/benchmarks */
+  fetchBenchmarks: () => (USE_MOCK ? mock('fetchBenchmarks') : request('GET', '/benchmarks')),
+  /** POST /api/benchmarks/run */
+  runBenchmarks: (fullLlm = false) =>
+    USE_MOCK
+      ? mock('runBenchmarks', { full_llm: fullLlm })
+      : request('POST', '/benchmarks/run', { full_llm: Boolean(fullLlm) }, { timeout: 120_000 }),
 };
+
+export const fetchBenchmarks = () => api.fetchBenchmarks();
+export const runBenchmarks = (fullLlm = false) => api.runBenchmarks(fullLlm);

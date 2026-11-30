@@ -128,6 +128,7 @@ const PATHS = {
     </>
   ),
   download: <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />,
+  chart: <path d="M3 3v18h18M9 17V9M14 17V5M19 17v-6" />,
 };
 
 export default function Icon({ name, size = 16, className = '', title, strokeWidth = 1.5 }) {

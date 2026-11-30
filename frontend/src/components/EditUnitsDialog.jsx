@@ -44,7 +44,7 @@ export default function EditUnitsDialog({ onClose }) {
     <Dialog
       wide
       title="Edit my units"
-      description="Mark what you've passed, need to retake or are taking now. Grades are optional and only used for your WAM."
+      description="Mark what you've passed, need to retake or are taking now. Grades are optional and only used for your GPA."
       onClose={onClose}
       footer={
         <>

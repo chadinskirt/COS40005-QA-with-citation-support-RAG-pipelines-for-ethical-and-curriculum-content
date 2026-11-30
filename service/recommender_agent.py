@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 from pathlib import Path
@@ -10,14 +11,18 @@ from sqlalchemy import select
 
 from service.models import Course, Prerequisite, SessionLocal, Student, SyllabusChunk
 from service.recommender import (
+    _is_table_or_json_chunk,
     build_eligible_pool_and_plan,
     finalize_plan_reporting,
     generate_study_plan,
     get_ingested_unit_codes,
 )
+from service.rf_recommender import score_candidates
+
+logger = logging.getLogger(__name__)
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+OLLAMA_MODEL = os.getenv("LLM_MODEL") or os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
 
 RECOMMENDATION_JSON_SCHEMA = {
     "type": "object",
@@ -383,6 +388,8 @@ def _normalize_past_performance(
     if past_performance:
         normalized = []
         for item in past_performance:
+            if not isinstance(item, dict):
+                continue
             code = str(item.get("unit_code") or "").strip().upper()
             if not code:
                 continue
@@ -414,7 +421,7 @@ def _normalize_past_performance(
 
 
 def _deterministic_reason(candidate: Dict[str, Any]) -> str:
-    """Fallback plain-English reason derived from DAG metadata."""
+    """Fallback plain-English reason derived from DAG + RF metadata."""
     unlocks = candidate.get("unlocks_count", 0)
     if candidate.get("category") == "retake":
         return (
@@ -427,6 +434,216 @@ def _deterministic_reason(candidate: Dict[str, Any]) -> str:
     return f"Eligible {candidate.get('category', 'curriculum')} unit with all prerequisites met."
 
 
+def dag_filter_tool(
+    db,
+    major_id: str,
+    completed_codes: List[str],
+    failed_codes: List[str],
+    enrolled_codes: List[str],
+    units_per_semester: int,
+    past_performance: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Step 1: Computes strictly eligible, syllabus-indexed units from the prerequisite DAG."""
+    return build_eligible_pool_and_plan(
+        db=db,
+        major_id=major_id,
+        completed_codes=completed_codes,
+        failed_codes=failed_codes,
+        enrolled_codes=enrolled_codes,
+        units_per_semester=units_per_semester,
+        past_performance=past_performance,
+    )
+
+
+def _load_syllabus_texts(db, unit_codes: List[str], eligible_pool: List[Dict[str, Any]]) -> Dict[str, str]:
+    """Collects SyllabusChunk text per candidate code, falling back to DAG descriptions."""
+    texts = {
+        c["unit_code"]: str(c.get("description") or c.get("unit_name") or c["unit_code"])
+        for c in eligible_pool
+    }
+    if not unit_codes:
+        return texts
+    try:
+        rows = (
+            db.query(SyllabusChunk)
+            .filter(SyllabusChunk.course_code.in_(unit_codes))
+            .order_by(SyllabusChunk.chunk_index)
+            .all()
+        )
+        grouped: Dict[str, List[str]] = {}
+        for row in rows or []:
+            code = str(getattr(row, "course_code", "") or "").strip().upper()
+            sec = str(getattr(row, "section", "") or "")
+            content = str(getattr(row, "content", "") or "").strip()
+            if code in texts and content and not _is_table_or_json_chunk(sec, content):
+                grouped.setdefault(code, []).append(content)
+        for code, parts in grouped.items():
+            texts[code] = " ".join(parts[:3])
+    except Exception as exc:
+        logger.warning("Syllabus text lookup failed, using DAG descriptions: %s", exc)
+    return texts
+
+
+def rf_rank_tool(
+    db,
+    student_profile: Dict[str, Any],
+    eligible_pool: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Step 2: Scores all DAG-eligible candidates using the RandomForestClassifier."""
+    unit_codes = [c["unit_code"] for c in eligible_pool]
+    syllabus_texts = _load_syllabus_texts(db, unit_codes, eligible_pool)
+    return score_candidates(
+        student_profile=student_profile,
+        eligible_pool=eligible_pool,
+        syllabus_texts=syllabus_texts,
+    )
+
+
+def syllabus_lookup_tool(
+    db,
+    ranked_candidates: List[Dict[str, Any]],
+    max_candidates: int = 6,
+) -> Dict[str, Dict[str, Any]]:
+    """Step 3: Fetches clean SyllabusChunk summaries/assessments for the top candidates."""
+    top_cands = ranked_candidates[:max_candidates]
+    context: Dict[str, Dict[str, Any]] = {}
+    for cand in top_cands:
+        code = cand["unit_code"]
+        entry: Dict[str, Any] = {
+            "summary": cand.get("description", ""),
+            "assessments": None,
+        }
+        try:
+            rows = (
+                db.query(SyllabusChunk)
+                .filter(SyllabusChunk.course_code == code)
+                .order_by(SyllabusChunk.chunk_index)
+                .all()
+            )
+            for row in rows or []:
+                if str(getattr(row, "course_code", "") or "").strip().upper() != code:
+                    continue
+                sec = str(getattr(row, "section", "") or "").strip().lower()
+                text = str(getattr(row, "content", "") or "").strip()
+                if not text or _is_table_or_json_chunk(sec, text):
+                    continue
+                if sec in {"overview", "summary", "aims"}:
+                    entry["summary"] = text[:280]
+                elif sec == "assessments" and not entry["assessments"]:
+                    entry["assessments"] = text[:280]
+        except Exception as exc:
+            logger.warning("Syllabus chunk lookup failed for %s: %s", code, exc)
+        context[code] = entry
+    return context
+
+
+def agent_synthesis_and_verify(
+    student_profile_payload: Dict[str, Any],
+    ranked_pool: List[Dict[str, Any]],
+    syllabus_context: Dict[str, Dict[str, Any]],
+    target_count: int,
+) -> Dict[str, Any]:
+    """
+    Step 4: Prompts local Ollama to select unit_load units from the RF-ranked DAG pool,
+    assigns rank/is_top_3, and runs a deterministic verifier guard against out-of-DAG units.
+    """
+    eligible_by_code = {item["unit_code"]: item for item in ranked_pool}
+
+    system_prompt = (
+        "You are an academic advising planner. Select exactly the requested number of units "
+        "EXCLUSIVELY from the provided DAG-eligible candidate pool. Never invent or select any "
+        "unit_code outside the eligible pool. Use each candidate's rf_score, top_features, "
+        "heuristic_score, category, and unlocks_count as your academic prior: always prioritize "
+        "'retake' units and high 'unlocks_count' critical-path core/major units so graduation is "
+        "not delayed. Assign an explicit integer rank (1..N) to every selected unit ordered by "
+        "academic priority (retakes -> critical-path core/major units -> complementary workload "
+        "pairing). Set is_top_3 to true for ranks 1, 2, and 3, and false for rank 4 when "
+        "unit_load is 4. Tailor unit pairing and workload advice to the student's major, GPA, "
+        "is_cold_start flag, and past_performance grades (avoid stacking multiple heavy "
+        "programming/math units if they had C, P, or N grades in prerequisites, and highlight "
+        "strengths when they earned HD or D). Return a personalized, plain-English reason per "
+        "unit and a concise semester workload_note."
+    )
+    user_prompt = (
+        f"Select {target_count} unit(s) for this semester.\n\n"
+        f"Student Profile & Performance:\n{json.dumps(student_profile_payload, indent=2)}\n\n"
+        f"Syllabus Context (Top Candidates):\n{json.dumps(syllabus_context, indent=2)}\n\n"
+        f"Closed-World DAG Eligible Pool:\n{json.dumps(ranked_pool, indent=2)}"
+    )
+
+    selected_items: List[Dict[str, Any]] = []
+    seen_codes: set[str] = set()
+    workload_note: Optional[str] = None
+
+    try:
+        resp = requests.post(
+            f"{OLLAMA_BASE_URL}/api/chat",
+            json={
+                "model": OLLAMA_MODEL,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                "stream": False,
+                "format": RECOMMENDATION_JSON_SCHEMA,
+                "options": {"temperature": 0.1},
+            },
+            timeout=25,
+        )
+        resp.raise_for_status()
+        raw_content = resp.json().get("message", {}).get("content", "")
+        parsed = json.loads(raw_content) if isinstance(raw_content, str) else raw_content
+        if isinstance(parsed, dict):
+            workload_note = str(parsed.get("workload_note") or "").strip() or None
+            valid_entries: List[Dict[str, Any]] = []
+            for idx, entry in enumerate(parsed.get("selected_units") or []):
+                if not isinstance(entry, dict):
+                    continue
+                code = str(entry.get("unit_code") or "").strip().upper()
+                if code in eligible_by_code and code not in seen_codes:
+                    seen_codes.add(code)
+                    raw_rank = entry.get("rank")
+                    sort_rank = (
+                        raw_rank
+                        if isinstance(raw_rank, int) and not isinstance(raw_rank, bool)
+                        else (idx + 1)
+                    )
+                    reason = (
+                        str(entry.get("reason") or "").strip()
+                        or _deterministic_reason(eligible_by_code[code])
+                    )
+                    valid_entries.append(
+                        {"unit_code": code, "reason": reason, "_sort_rank": sort_rank, "_idx": idx}
+                    )
+            valid_entries.sort(key=lambda x: (x["_sort_rank"], x["_idx"]))
+            selected_items = [
+                {"unit_code": e["unit_code"], "reason": e["reason"]}
+                for e in valid_entries[:target_count]
+            ]
+    except Exception:
+        # Deterministic RF + DAG fallback below guarantees valid closed-world recommendations
+        pass
+
+    # Verifier guard: repair any missing/rejected slots deterministically from top RF candidates
+    for candidate in ranked_pool:
+        if len(selected_items) >= target_count:
+            break
+        code = candidate["unit_code"]
+        if code not in seen_codes:
+            seen_codes.add(code)
+            selected_items.append(
+                {
+                    "unit_code": code,
+                    "reason": _deterministic_reason(candidate),
+                }
+            )
+
+    return {
+        "selected_items": selected_items[:target_count],
+        "workload_note": workload_note,
+    }
+
+
 def recommend_semester_hybrid(
     major: str,
     completed_units: Optional[List[str]] = None,
@@ -434,15 +651,16 @@ def recommend_semester_hybrid(
     enrolled_units: Optional[List[str]] = None,
     units_per_semester: int = 3,
     student_id: Optional[int] = None,
-    wam: Optional[float] = None,
+    gpa: Optional[float] = None,
     target_semester: Optional[str] = None,
     past_performance: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
-    Two-stage hybrid semester recommender:
-      Stage 1: Prerequisite DAG eligibility & critical-path metadata (service/recommender.py).
-      Stage 2: Performance-aware LLM selection constrained strictly to the Stage 1 eligible pool,
-               with deterministic DAG fallback on out-of-pool codes or LLM errors.
+    Agentic 4-step semester recommender:
+      1. dag_filter_tool: Prerequisite DAG eligibility & critical-path metadata.
+      2. rf_rank_tool: RandomForestClassifier scoring with cold-start handling.
+      3. syllabus_lookup_tool: SyllabusChunk summaries/assessments for top candidates.
+      4. agent_synthesis_and_verify: Ollama selection/explanation + deterministic verifier guard.
     """
     db = SessionLocal()
     try:
@@ -464,7 +682,8 @@ def recommend_semester_hybrid(
                 if resolved_enrolled is None:
                     resolved_enrolled = list(student.enrolled_units or [])
 
-        stage1 = build_eligible_pool_and_plan(
+        # Step 1: DAG filter
+        stage1 = dag_filter_tool(
             db=db,
             major_id=resolved_major,
             completed_codes=resolved_completed or [],
@@ -478,11 +697,10 @@ def recommend_semester_hybrid(
         catalog: Dict[str, Any] = stage1["catalog"]
 
         if not eligible_pool:
+            plan["cold_start"] = len(plan.get("completed_units", [])) <= 2
             return plan
 
         target_count = min(max(1, units_per_semester), len(eligible_pool))
-        eligible_by_code = {item["unit_code"]: item for item in eligible_pool}
-
         perf_records = _normalize_past_performance(
             past_performance=past_performance,
             completed_units=plan.get("completed_units", []),
@@ -491,102 +709,62 @@ def recommend_semester_hybrid(
             catalog=catalog,
         )
 
-        student_profile_payload = {
+        # Step 2: Random Forest ranking
+        rf_profile = {
             "major": resolved_major,
-            "wam": wam,
-            "target_semester": target_semester,
-            "unit_load": target_count,
+            "gpa": gpa,
+            "passed_units": plan.get("completed_units", []),
+            "failed_units": plan.get("failed_units", []),
             "past_performance": perf_records,
         }
+        rf_result = rf_rank_tool(db=db, student_profile=rf_profile, eligible_pool=eligible_pool)
+        ranked_pool: List[Dict[str, Any]] = rf_result["ranked_candidates"]
+        cold_start_mode: bool = rf_result["cold_start_mode"]
+        eligible_by_code = {item["unit_code"]: item for item in ranked_pool}
 
-        system_prompt = (
-            "You are an academic advising planner. Select exactly the requested number of units "
-            "EXCLUSIVELY from the provided DAG-eligible candidate pool. Never invent or select any "
-            "unit_code outside the eligible pool. Use each candidate's heuristic_score, category, "
-            "and unlocks_count as your academic prior: always prioritize 'retake' units and high "
-            "'unlocks_count' critical-path core/major units so graduation is not delayed. Assign an "
-            "explicit integer rank (1..N) to every selected unit ordered by academic priority "
-            "(retakes -> critical-path core/major units -> complementary workload pairing). Set "
-            "is_top_3 to true for ranks 1, 2, and 3, and false for rank 4 when unit_load is 4. "
-            "Tailor unit pairing and workload advice to the student's major, WAM, and past_performance "
-            "grades (avoid stacking multiple heavy programming/math units if they had C, P, or N "
-            "grades in prerequisites, and highlight strengths when they earned HD or D). Return a "
-            "personalized, plain-English reason per unit and a concise semester workload_note."
-        )
-        user_prompt = (
-            f"Select {target_count} unit(s) for this semester.\n\n"
-            f"Student Profile & Performance:\n{json.dumps(student_profile_payload, indent=2)}\n\n"
-            f"Closed-World DAG Eligible Pool:\n{json.dumps(eligible_pool, indent=2)}"
+        # Step 3: Syllabus lookup for top candidates
+        syllabus_context = syllabus_lookup_tool(
+            db=db,
+            ranked_candidates=ranked_pool,
+            max_candidates=max(target_count + 2, 6),
         )
 
-        selected_items: List[Dict[str, Any]] = []
-        seen_codes = set()
-        workload_note: Optional[str] = None
-
-        try:
-            resp = requests.post(
-                f"{OLLAMA_BASE_URL}/api/chat",
-                json={
-                    "model": OLLAMA_MODEL,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    "stream": False,
-                    "format": RECOMMENDATION_JSON_SCHEMA,
-                    "options": {"temperature": 0.1},
-                },
-                timeout=25,
-            )
-            resp.raise_for_status()
-            raw_content = resp.json().get("message", {}).get("content", "")
-            parsed = json.loads(raw_content) if isinstance(raw_content, str) else raw_content
-            if isinstance(parsed, dict):
-                workload_note = str(parsed.get("workload_note") or "").strip() or None
-                valid_entries: List[Dict[str, Any]] = []
-                for idx, entry in enumerate(parsed.get("selected_units") or []):
-                    if not isinstance(entry, dict):
-                        continue
-                    code = str(entry.get("unit_code") or "").strip().upper()
-                    if code in eligible_by_code and code not in seen_codes:
-                        seen_codes.add(code)
-                        raw_rank = entry.get("rank")
-                        sort_rank = raw_rank if isinstance(raw_rank, int) and not isinstance(raw_rank, bool) else (idx + 1)
-                        reason = str(entry.get("reason") or "").strip() or _deterministic_reason(eligible_by_code[code])
-                        valid_entries.append({"unit_code": code, "reason": reason, "_sort_rank": sort_rank, "_idx": idx})
-                valid_entries.sort(key=lambda x: (x["_sort_rank"], x["_idx"]))
-                selected_items = [{"unit_code": e["unit_code"], "reason": e["reason"]} for e in valid_entries[:target_count]]
-        except Exception:
-            # Deterministic DAG + heuristic fallback below guarantees valid closed-world recommendations
-            pass
-
-        # Backfill any missing slots from deterministic heuristic_score ranking
-        for candidate in eligible_pool:
-            if len(selected_items) >= target_count:
-                break
-            code = candidate["unit_code"]
-            if code not in seen_codes:
-                seen_codes.add(code)
-                selected_items.append({
-                    "unit_code": code,
-                    "reason": _deterministic_reason(candidate),
-                })
+        # Step 4: Agent synthesis & verifier guard
+        student_profile_payload = {
+            "major": resolved_major,
+            "gpa": gpa,
+            "target_semester": target_semester,
+            "unit_load": target_count,
+            "is_cold_start": cold_start_mode,
+            "past_performance": perf_records,
+        }
+        synthesis = agent_synthesis_and_verify(
+            student_profile_payload=student_profile_payload,
+            ranked_pool=ranked_pool,
+            syllabus_context=syllabus_context,
+            target_count=target_count,
+        )
+        selected_items = synthesis["selected_items"]
+        workload_note = synthesis["workload_note"]
 
         final_units = []
         for rank, item in enumerate(selected_items, start=1):
             meta = eligible_by_code[item["unit_code"]]
             is_retake = meta["category"] == "retake"
-            final_units.append({
-                "code": meta["unit_code"],
-                "name": meta["unit_name"],
-                "credit_points": meta["credit_points"],
-                "description": meta["description"],
-                "rank": rank,
-                "is_top_3": rank <= 3,
-                "is_retake": is_retake,
-                "status": "Retake Required" if is_retake else "Recommended",
-                "reason": item["reason"],
-            })
+            final_units.append(
+                {
+                    "code": meta["unit_code"],
+                    "name": meta["unit_name"],
+                    "credit_points": meta["credit_points"],
+                    "description": meta["description"],
+                    "rank": rank,
+                    "is_top_3": rank <= 3,
+                    "rf_score": meta.get("rf_score"),
+                    "is_retake": is_retake,
+                    "status": "Retake Required" if is_retake else "Recommended",
+                    "reason": item["reason"],
+                }
+            )
 
         ctx = stage1["reporting_ctx"]
         reporting = finalize_plan_reporting(
@@ -602,6 +780,7 @@ def recommend_semester_hybrid(
         )
         plan["blocked_units"] = reporting["blocked_units"]
         plan["dag_graph"] = reporting["dag_graph"]
+        plan["cold_start"] = cold_start_mode
         plan["semesters"] = [
             {
                 "index": 1,

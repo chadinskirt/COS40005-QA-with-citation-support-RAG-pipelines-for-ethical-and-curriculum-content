@@ -172,10 +172,10 @@ function PlanBody({ view, updating, onEdit, onShare }) {
           </span>
           <span className="hide-mobile">{Math.round(s.progress * 100)}% complete</span>
         </Stat>
-        <Stat label="WAM" value={s.wam ? s.wam.value.toFixed(1) : '—'}>
+        <Stat label="GPA" value={s.gpa ? s.gpa.value.toFixed(2) : '—'}>
           <span className="hide-mobile">
-            {s.wam
-              ? `${s.wam.band} average · ${s.wam.count} grade${s.wam.count > 1 ? 's' : ''}`
+            {s.gpa
+              ? `${s.gpa.band} average · ${s.gpa.count} grade${s.gpa.count > 1 ? 's' : ''}`
               : 'Add grades to see it'}
           </span>
         </Stat>

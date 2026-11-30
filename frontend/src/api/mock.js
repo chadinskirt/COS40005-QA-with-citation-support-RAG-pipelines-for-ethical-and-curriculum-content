@@ -481,3 +481,64 @@ export async function chat({ question, history = [], scope = [] }) {
   if (!scope.includes('plan')) reply.steps = reply.steps?.filter((s) => !/plan/i.test(s.label));
   return { ...base, abstained: false, abstain_reason: null, sources_passed: reply.citations.length, ...reply };
 }
+
+const MOCK_BENCHMARKS = {
+  generated_at: '2026-11-30T15:00:00+00:00',
+  mode: 'retrieval_only',
+  rag_metrics: {
+    num_cases: 28,
+    hit_rate_1: 0.9565,
+    hit_rate_3: 1.0,
+    hit_rate_5: 1.0,
+    mrr: 0.971,
+    key_fact_recall: 1.0,
+    citation_validity: 1.0,
+    abstention_f1: 1.0,
+    by_category: [
+      { category: 'Prerequisites', total: 10, passed: 10, pass_rate: 1.0, hit_rate_3: 1.0, mrr: 1.0, key_fact_recall: 1.0 },
+      { category: 'Assessments', total: 5, passed: 5, pass_rate: 1.0, hit_rate_3: 1.0, mrr: 0.9333, key_fact_recall: 1.0 },
+      { category: 'Syllabus Details', total: 8, passed: 8, pass_rate: 1.0, hit_rate_3: 1.0, mrr: 0.9583, key_fact_recall: 1.0 },
+      { category: 'Unindexed Abstention', total: 5, passed: 5, pass_rate: 1.0, hit_rate_3: null, mrr: null, key_fact_recall: 1.0 },
+    ],
+    case_results: [],
+  },
+  recommender_metrics: {
+    num_cases: 25,
+    models: [
+      { name: 'DAG + Random Forest + Agent', num_cases: 25, pvr: 0.0, precision_3: 0.88, recall_3: 0.88, ndcg_3: 0.882, hit_rate_3: 1.0, retake_priority_rate: 1.0, top_3_alignment: 0.8333 },
+      { name: 'DAG-Only Heuristic', num_cases: 25, pvr: 0.0, precision_3: 0.7333, recall_3: 0.7333, ndcg_3: 0.7812, hit_rate_3: 1.0, retake_priority_rate: 1.0, top_3_alignment: 0.75 },
+      { name: 'Random', num_cases: 25, pvr: 53.33, precision_3: 0.1333, recall_3: 0.1333, ndcg_3: 0.1318, hit_rate_3: 0.36, retake_priority_rate: 0.2, top_3_alignment: 0.0 },
+    ],
+    cold_start_splits: {
+      zero_history: [
+        { name: 'DAG + Random Forest + Agent', num_cases: 5, pvr: 0.0, precision_3: 0.9333, recall_3: 0.9333, ndcg_3: 0.9531 },
+        { name: 'DAG-Only Heuristic', num_cases: 5, pvr: 0.0, precision_3: 0.8667, recall_3: 0.8667, ndcg_3: 0.9061 },
+        { name: 'Random', num_cases: 5, pvr: 46.67, precision_3: 0.1333, recall_3: 0.1333, ndcg_3: 0.1296 },
+      ],
+      sparse_history: [
+        { name: 'DAG + Random Forest + Agent', num_cases: 6, pvr: 0.0, precision_3: 0.9444, recall_3: 0.9444, ndcg_3: 0.9704 },
+        { name: 'DAG-Only Heuristic', num_cases: 6, pvr: 0.0, precision_3: 0.8333, recall_3: 0.8333, ndcg_3: 0.8765 },
+        { name: 'Random', num_cases: 6, pvr: 50.0, precision_3: 0.1667, recall_3: 0.1667, ndcg_3: 0.1587 },
+      ],
+      unseen_units: [
+        { name: 'DAG + Random Forest + Agent', num_cases: 4, pvr: 0.0, precision_3: 0.8333, recall_3: 0.8333, ndcg_3: 0.8816 },
+        { name: 'DAG-Only Heuristic', num_cases: 4, pvr: 0.0, precision_3: 0.75, recall_3: 0.75, ndcg_3: 0.7877 },
+        { name: 'Random', num_cases: 4, pvr: 58.33, precision_3: 0.0833, recall_3: 0.0833, ndcg_3: 0.0811 },
+      ],
+    },
+  },
+};
+
+export async function fetchBenchmarks() {
+  await gate(200);
+  return structuredClone(MOCK_BENCHMARKS);
+}
+
+export async function runBenchmarks({ full_llm = false } = {}) {
+  await gate(300);
+  return {
+    ...structuredClone(MOCK_BENCHMARKS),
+    generated_at: new Date().toISOString(),
+    mode: full_llm ? 'full' : 'retrieval_only',
+  };
+}

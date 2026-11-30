@@ -3,7 +3,7 @@ import { addTerms, nextTerm, termLabel, upcomingTerms } from './terms.js';
 import {
   buildPlanView,
   describeMissing,
-  estimateWam,
+  estimateGpa,
   findViolations,
   missingPrereqs,
   prerequisitePath,
@@ -56,10 +56,10 @@ describe('prerequisite rules', () => {
   });
 });
 
-describe('estimateWam', () => {
-  it('averages band midpoints and names the band', () => {
-    expect(estimateWam([])).toBeNull();
-    expect(estimateWam(['HD', 'C'])).toEqual({ value: 77.3, band: 'Distinction', count: 2 });
+describe('estimateGpa', () => {
+  it('averages GPA points on the 4.0 scale and names the band', () => {
+    expect(estimateGpa([])).toBeNull();
+    expect(estimateGpa(['HD', 'C'])).toEqual({ value: 3, band: 'Distinction', count: 2 });
   });
 });
 
@@ -80,9 +80,9 @@ describe('buildPlanView with the sample student', async () => {
     expect(view.current[0].reason).toMatch(/^Retake first\. You need it before COS30019 and \d+ later units\.$/);
   });
 
-  it('counts credit points, WAM and the graduation term', () => {
+  it('counts credit points, GPA and the graduation term', () => {
     expect(view.stats).toMatchObject({ passedCp: 100, passedCount: 8, retakeCount: 1, year: 2 });
-    expect(view.stats.wam.count).toBe(8);
+    expect(view.stats.gpa.count).toBe(8);
     // 16 units left at 3 a term is 6 terms: January 2027 to September 2028.
     expect(view.stats.unitsRemaining).toBe(16);
     expect(view.stats.graduation).toBe('September 2028');

@@ -5,6 +5,7 @@ export const ROUTES = [
   { id: 'plan', label: 'Plan semester', icon: 'calendar' },
   { id: 'outlines', label: 'Unit outlines', icon: 'book', later: true },
   { id: 'ask', label: 'Ask the assistant', icon: 'message' },
+  { id: 'benchmarks', label: 'Benchmarks', icon: 'chart' },
 ];
 // Links from v1.1 keep working.
 export const ALIASES = { profile: 'plan' };

@@ -1,0 +1,501 @@
+{
+  "version": "1.0",
+  "cases": [
+    {
+      "case_id": "zero_artificial-intelligence",
+      "regime": "zero_history",
+      "major": "artificial-intelligence",
+      "gpa": null,
+      "passed_units": [],
+      "failed_units": [],
+      "past_performance": [],
+      "relevant_units": [
+        "COS10009",
+        "COS10026",
+        "COS10004"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "zero_data-science",
+      "regime": "zero_history",
+      "major": "data-science",
+      "gpa": null,
+      "passed_units": [],
+      "failed_units": [],
+      "past_performance": [],
+      "relevant_units": [
+        "COS10009",
+        "COS10026",
+        "COS10004"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "zero_software-development",
+      "regime": "zero_history",
+      "major": "software-development",
+      "gpa": null,
+      "passed_units": [],
+      "failed_units": [],
+      "past_performance": [],
+      "relevant_units": [
+        "COS10009",
+        "COS10026",
+        "COS10004"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "zero_internet-of-things",
+      "regime": "zero_history",
+      "major": "internet-of-things",
+      "gpa": null,
+      "passed_units": [],
+      "failed_units": [],
+      "past_performance": [],
+      "relevant_units": [
+        "COS10009",
+        "COS10026",
+        "TNE10006"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "zero_cyber-security",
+      "regime": "zero_history",
+      "major": "cyber-security",
+      "gpa": null,
+      "passed_units": [],
+      "failed_units": [],
+      "past_performance": [],
+      "relevant_units": [
+        "COS10026",
+        "COS10009",
+        "TNE10006"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "sparse_1_artificial-intelligence",
+      "regime": "sparse_history",
+      "major": "artificial-intelligence",
+      "gpa": 3.8,
+      "passed_units": [
+        "COS10009"
+      ],
+      "failed_units": [],
+      "past_performance": [
+        {
+          "unit_code": "COS10009",
+          "status": "passed",
+          "grade": "HD"
+        }
+      ],
+      "relevant_units": [
+        "COS20007",
+        "COS10026",
+        "COS10004"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "sparse_2_artificial-intelligence",
+      "regime": "sparse_history",
+      "major": "artificial-intelligence",
+      "gpa": 1.0,
+      "passed_units": [
+        "COS10009"
+      ],
+      "failed_units": [
+        "COS20007"
+      ],
+      "past_performance": [
+        {
+          "unit_code": "COS10009",
+          "status": "passed",
+          "grade": "P"
+        },
+        {
+          "unit_code": "COS20007",
+          "status": "retake",
+          "grade": "N"
+        }
+      ],
+      "relevant_units": [
+        "COS20007",
+        "COS10026",
+        "COS10004"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "sparse_3_data-science",
+      "regime": "sparse_history",
+      "major": "data-science",
+      "gpa": 3.5,
+      "passed_units": [
+        "COS10009",
+        "STA10003"
+      ],
+      "failed_units": [],
+      "past_performance": [
+        {
+          "unit_code": "COS10009",
+          "status": "passed",
+          "grade": "HD"
+        },
+        {
+          "unit_code": "STA10003",
+          "status": "passed",
+          "grade": "D"
+        }
+      ],
+      "relevant_units": [
+        "COS10026",
+        "COS20007",
+        "COS10004"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "sparse_4_data-science",
+      "regime": "sparse_history",
+      "major": "data-science",
+      "gpa": 1.0,
+      "passed_units": [
+        "COS10022"
+      ],
+      "failed_units": [
+        "COS10009"
+      ],
+      "past_performance": [
+        {
+          "unit_code": "COS10022",
+          "status": "passed",
+          "grade": "P"
+        },
+        {
+          "unit_code": "COS10009",
+          "status": "retake",
+          "grade": "N"
+        }
+      ],
+      "relevant_units": [
+        "COS10009",
+        "COS10026",
+        "COS10004"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "sparse_5_software-development",
+      "regime": "sparse_history",
+      "major": "software-development",
+      "gpa": 3.5,
+      "passed_units": [
+        "COS10009",
+        "COS10026"
+      ],
+      "failed_units": [],
+      "past_performance": [
+        {
+          "unit_code": "COS10009",
+          "status": "passed",
+          "grade": "HD"
+        },
+        {
+          "unit_code": "COS10026",
+          "status": "passed",
+          "grade": "D"
+        }
+      ],
+      "relevant_units": [
+        "COS20007",
+        "COS10004",
+        "COS10025"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "sparse_6_software-development",
+      "regime": "sparse_history",
+      "major": "software-development",
+      "gpa": 1.0,
+      "passed_units": [
+        "COS10009"
+      ],
+      "failed_units": [
+        "COS10026"
+      ],
+      "past_performance": [
+        {
+          "unit_code": "COS10009",
+          "status": "passed",
+          "grade": "P"
+        },
+        {
+          "unit_code": "COS10026",
+          "status": "retake",
+          "grade": "N"
+        }
+      ],
+      "relevant_units": [
+        "COS10026",
+        "COS20007",
+        "COS10004"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "sparse_7_internet-of-things",
+      "regime": "sparse_history",
+      "major": "internet-of-things",
+      "gpa": 4.0,
+      "passed_units": [
+        "TNE10006",
+        "COS10009"
+      ],
+      "failed_units": [],
+      "past_performance": [
+        {
+          "unit_code": "TNE10006",
+          "status": "passed",
+          "grade": "HD"
+        },
+        {
+          "unit_code": "COS10009",
+          "status": "passed",
+          "grade": "HD"
+        }
+      ],
+      "relevant_units": [
+        "COS10026",
+        "COS20007",
+        "COS10004"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "sparse_8_internet-of-things",
+      "regime": "sparse_history",
+      "major": "internet-of-things",
+      "gpa": 1.2,
+      "passed_units": [
+        "TNE10006"
+      ],
+      "failed_units": [],
+      "past_performance": [
+        {
+          "unit_code": "TNE10006",
+          "status": "passed",
+          "grade": "P"
+        }
+      ],
+      "relevant_units": [
+        "COS10009",
+        "COS10026",
+        "COS10004"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "sparse_9_cyber-security",
+      "regime": "sparse_history",
+      "major": "cyber-security",
+      "gpa": 4.0,
+      "passed_units": [
+        "TNE10006",
+        "COS10009"
+      ],
+      "failed_units": [],
+      "past_performance": [
+        {
+          "unit_code": "TNE10006",
+          "status": "passed",
+          "grade": "HD"
+        },
+        {
+          "unit_code": "COS10009",
+          "status": "passed",
+          "grade": "HD"
+        }
+      ],
+      "relevant_units": [
+        "COS10026",
+        "COS20007",
+        "COS10004"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "sparse_10_cyber-security",
+      "regime": "sparse_history",
+      "major": "cyber-security",
+      "gpa": 1.0,
+      "passed_units": [
+        "TNE10006"
+      ],
+      "failed_units": [
+        "COS10004"
+      ],
+      "past_performance": [
+        {
+          "unit_code": "TNE10006",
+          "status": "passed",
+          "grade": "P"
+        },
+        {
+          "unit_code": "COS10004",
+          "status": "retake",
+          "grade": "N"
+        }
+      ],
+      "relevant_units": [
+        "COS10004",
+        "COS10026",
+        "COS10009"
+      ],
+      "holdout_unit": null
+    },
+    {
+      "case_id": "louo_1_COS20007",
+      "regime": "leave_one_unit_out",
+      "major": "artificial-intelligence",
+      "gpa": 3.5,
+      "passed_units": [
+        "COS10009"
+      ],
+      "failed_units": [],
+      "past_performance": [
+        {
+          "unit_code": "COS10009",
+          "status": "passed",
+          "grade": 3.5
+        }
+      ],
+      "relevant_units": [
+        "COS20007",
+        "COS10026",
+        "COS10004"
+      ],
+      "holdout_unit": "COS20007"
+    },
+    {
+      "case_id": "louo_2_COS20019",
+      "regime": "leave_one_unit_out",
+      "major": "software-development",
+      "gpa": 3.3,
+      "passed_units": [
+        "COS10009"
+      ],
+      "failed_units": [],
+      "past_performance": [
+        {
+          "unit_code": "COS10009",
+          "status": "passed",
+          "grade": 3.3
+        }
+      ],
+      "relevant_units": [
+        "COS10026",
+        "COS20007",
+        "COS10004"
+      ],
+      "holdout_unit": "COS20019"
+    },
+    {
+      "case_id": "louo_3_TNE30009",
+      "regime": "leave_one_unit_out",
+      "major": "internet-of-things",
+      "gpa": 3.4,
+      "passed_units": [
+        "TNE10006",
+        "COS10009"
+      ],
+      "failed_units": [],
+      "past_performance": [
+        {
+          "unit_code": "TNE10006",
+          "status": "passed",
+          "grade": 3.4
+        },
+        {
+          "unit_code": "COS10009",
+          "status": "passed",
+          "grade": 3.4
+        }
+      ],
+      "relevant_units": [
+        "COS10026",
+        "COS20007",
+        "COS10004"
+      ],
+      "holdout_unit": "TNE30009"
+    },
+    {
+      "case_id": "louo_4_COS30082",
+      "regime": "leave_one_unit_out",
+      "major": "data-science",
+      "gpa": 3.7,
+      "passed_units": [
+        "COS10009",
+        "COS20007",
+        "STA10003"
+      ],
+      "failed_units": [],
+      "past_performance": [
+        {
+          "unit_code": "COS10009",
+          "status": "passed",
+          "grade": 3.7
+        },
+        {
+          "unit_code": "COS20007",
+          "status": "passed",
+          "grade": 3.7
+        },
+        {
+          "unit_code": "STA10003",
+          "status": "passed",
+          "grade": 3.7
+        }
+      ],
+      "relevant_units": [
+        "COS10026",
+        "COS10004",
+        "COS10025"
+      ],
+      "holdout_unit": "COS30082"
+    },
+    {
+      "case_id": "louo_5_COS30019",
+      "regime": "leave_one_unit_out",
+      "major": "artificial-intelligence",
+      "gpa": 3.6,
+      "passed_units": [
+        "COS10009",
+        "COS20007"
+      ],
+      "failed_units": [],
+      "past_performance": [
+        {
+          "unit_code": "COS10009",
+          "status": "passed",
+          "grade": 3.6
+        },
+        {
+          "unit_code": "COS20007",
+          "status": "passed",
+          "grade": 3.6
+        }
+      ],
+      "relevant_units": [
+        "COS10026",
+        "COS10004",
+        "COS10025"
+      ],
+      "holdout_unit": "COS30019"
+    }
+  ]
+}

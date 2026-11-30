@@ -6,13 +6,13 @@ export const DEGREE_CP = 300;
 export const UNIT_CP = 12.5;
 export const STANDARD_LOAD = 3;
 
-// Mid-band marks used to estimate WAM from letter grades (Swinburne bands).
-export const GRADES = { HD: 90, D: 74.5, C: 64.5, P: 54.5 };
+// Swinburne 4.0 GPA points per letter grade.
+export const GRADES = { HD: 4.0, D: 3.0, C: 2.0, P: 1.0 };
 const BANDS = [
-  [80, 'High Distinction'],
-  [70, 'Distinction'],
-  [60, 'Credit'],
-  [50, 'Pass'],
+  [3.5, 'High Distinction'],
+  [2.5, 'Distinction'],
+  [1.5, 'Credit'],
+  [1.0, 'Pass'],
   [0, 'Below pass'],
 ];
 
@@ -95,11 +95,11 @@ function chainDepth(code, edges, within, memo = new Map()) {
   return d;
 }
 
-export function estimateWam(grades) {
-  const marks = grades.map((g) => GRADES[g]).filter((m) => m != null);
-  if (!marks.length) return null;
-  const value = Math.round((marks.reduce((a, b) => a + b, 0) / marks.length) * 10) / 10;
-  return { value, band: BANDS.find(([min]) => value >= min)[1], count: marks.length };
+export function estimateGpa(grades) {
+  const points = grades.map((g) => GRADES[g]).filter((m) => m != null);
+  if (!points.length) return null;
+  const value = Math.round((points.reduce((a, b) => a + b, 0) / points.length) * 100) / 100;
+  return { value, band: BANDS.find(([min]) => value >= min)[1], count: points.length };
 }
 
 const MAJOR_SHORT = { 'artificial-intelligence': 'AI' };
@@ -295,7 +295,7 @@ export function buildPlanView(response, profile, { start, load = STANDARD_LOAD, 
       passedCount: passed.length,
       retakeCount: [...failed].filter((c) => !passed.includes(c)).length,
       enrolledCount: enrolled.length,
-      wam: estimateWam(grades),
+      gpa: estimateGpa(grades),
       unitsRemaining: slots,
       semestersLeft: terms.length,
       graduation: last ? termLabel(last.term) : null,

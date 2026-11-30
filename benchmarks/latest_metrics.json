@@ -1,0 +1,527 @@
+{
+  "timestamp_utc": "2026-11-30T15:14:13.410283+00:00",
+  "rag": {
+    "mode": "retrieval_only",
+    "num_cases": 28,
+    "hit_rate_at_1": 0.9565,
+    "hit_rate_at_3": 1.0,
+    "hit_rate_at_5": 1.0,
+    "mrr": 0.971,
+    "key_fact_recall": 1.0,
+    "citation_validity_rate": 1.0,
+    "abstention_precision": 1.0,
+    "abstention_recall": 1.0,
+    "abstention_f1": 1.0,
+    "by_category": [
+      {
+        "category": "Prerequisites",
+        "total": 10,
+        "passed": 10,
+        "pass_rate": 1.0,
+        "hit_rate_3": 1.0,
+        "mrr": 0.9333,
+        "key_fact_recall": 1.0
+      },
+      {
+        "category": "Assessments",
+        "total": 7,
+        "passed": 7,
+        "pass_rate": 1.0,
+        "hit_rate_3": 1.0,
+        "mrr": 1.0,
+        "key_fact_recall": 1.0
+      },
+      {
+        "category": "Syllabus Details",
+        "total": 6,
+        "passed": 6,
+        "pass_rate": 1.0,
+        "hit_rate_3": 1.0,
+        "mrr": 1.0,
+        "key_fact_recall": 1.0
+      },
+      {
+        "category": "Unindexed Abstention",
+        "total": 5,
+        "passed": 5,
+        "pass_rate": 1.0,
+        "hit_rate_3": null,
+        "mrr": null,
+        "key_fact_recall": 1.0
+      }
+    ],
+    "case_results": [
+      {
+        "case_id": "rag_prereq_swe30003",
+        "category": "Prerequisites",
+        "unit_code": "SWE30003",
+        "question": "What are the prerequisites for SWE30003?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_prereq_cos20007",
+        "category": "Prerequisites",
+        "unit_code": "COS20007",
+        "question": "What unit do I need to pass before taking COS20007 Object Oriented Programming?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_prereq_cos30019",
+        "category": "Prerequisites",
+        "unit_code": "COS30019",
+        "question": "What are the prerequisites for COS30019 Introduction to Artificial Intelligence?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_prereq_cos30082",
+        "category": "Prerequisites",
+        "unit_code": "COS30082",
+        "question": "Which prerequisite options satisfy COS30082 Applied Machine Learning?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_prereq_cos20019",
+        "category": "Prerequisites",
+        "unit_code": "COS20019",
+        "question": "What are the prerequisites for COS20019 Cloud Computing Architecture?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_prereq_tne30009",
+        "category": "Prerequisites",
+        "unit_code": "TNE30009",
+        "question": "What prerequisite is required for TNE30009 Network Security and Resilience?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_prereq_cos40003",
+        "category": "Prerequisites",
+        "unit_code": "COS40003",
+        "question": "What are the prerequisites for COS40003 Concurrent Programming?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_prereq_cos40005",
+        "category": "Prerequisites",
+        "unit_code": "COS40005",
+        "question": "What are the prerequisites for COS40005 Computing Technology Project A?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_prereq_cos40007",
+        "category": "Prerequisites",
+        "unit_code": "COS40007",
+        "question": "Can I take COS40007 Artificial Intelligence Engineering after COS30019 or COS30082?",
+        "passed": true,
+        "hit_rank": 3,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_prereq_cos30018",
+        "category": "Prerequisites",
+        "unit_code": "COS30018",
+        "question": "What do I need before enrolling in COS30018 Intelligent Systems?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_cos10009",
+        "category": "Assessments",
+        "unit_code": "COS10009",
+        "question": "What is COS10009 Introduction to Programming about and how is it assessed?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_cos10004",
+        "category": "Assessments",
+        "unit_code": "COS10004",
+        "question": "Summarize the topics and assessments for COS10004 Computer Systems.",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_cos10022",
+        "category": "Syllabus Details",
+        "unit_code": "COS10022",
+        "question": "What does COS10022 Data Science Principles cover?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_cos10026",
+        "category": "Assessments",
+        "unit_code": "COS10026",
+        "question": "What are the learning outcomes and assessments in COS10026 Computing Technology Inquiry Project?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_cos20007",
+        "category": "Assessments",
+        "unit_code": "COS20007",
+        "question": "What are the assessment requirements and hurdle for COS20007?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_cos20019",
+        "category": "Assessments",
+        "unit_code": "COS20019",
+        "question": "Describe the cloud topics and assessments in COS20019.",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_cos20031",
+        "category": "Syllabus Details",
+        "unit_code": "COS20031",
+        "question": "What does COS20031 Database Design Project teach?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_cos30082",
+        "category": "Assessments",
+        "unit_code": "COS30082",
+        "question": "What machine learning methods and assessments are in COS30082?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_swe30003",
+        "category": "Syllabus Details",
+        "unit_code": "SWE30003",
+        "question": "Give me an overview of SWE30003 Software Architectures and Design.",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_tne10006",
+        "category": "Assessments",
+        "unit_code": "TNE10006",
+        "question": "What networking skills and assessments are covered in TNE10006?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_tne30009",
+        "category": "Syllabus Details",
+        "unit_code": "TNE30009",
+        "question": "What security topics are in TNE30009 Network Security and Resilience?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_sta10003",
+        "category": "Syllabus Details",
+        "unit_code": "STA10003",
+        "question": "What statistical concepts are taught in STA10003 Foundations of Statistics?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_syl_mth10013",
+        "category": "Syllabus Details",
+        "unit_code": "MTH10013",
+        "question": "What topics does MTH10013 Linear Algebra and Applications cover?",
+        "passed": true,
+        "hit_rank": 1,
+        "key_fact_recall": 1.0,
+        "abstained": false,
+        "should_abstain": false
+      },
+      {
+        "case_id": "rag_abs_swe20004",
+        "category": "Unindexed Abstention",
+        "unit_code": "SWE20004",
+        "question": "What are the prerequisites and assessments for SWE20004?",
+        "passed": true,
+        "hit_rank": null,
+        "key_fact_recall": 1.0,
+        "abstained": true,
+        "should_abstain": true
+      },
+      {
+        "case_id": "rag_abs_cos99999",
+        "category": "Unindexed Abstention",
+        "unit_code": "COS99999",
+        "question": "Summarize the syllabus for COS99999 Quantum Blockchain.",
+        "passed": true,
+        "hit_rank": null,
+        "key_fact_recall": 1.0,
+        "abstained": true,
+        "should_abstain": true
+      },
+      {
+        "case_id": "rag_abs_engr10007",
+        "category": "Unindexed Abstention",
+        "unit_code": "ENGR10007",
+        "question": "What are the prerequisites for ENGR10007?",
+        "passed": true,
+        "hit_rank": null,
+        "key_fact_recall": 1.0,
+        "abstained": true,
+        "should_abstain": true
+      },
+      {
+        "case_id": "rag_abs_inf30012",
+        "category": "Unindexed Abstention",
+        "unit_code": "INF30012",
+        "question": "Tell me about the hurdle requirements for INF30012.",
+        "passed": true,
+        "hit_rank": null,
+        "key_fact_recall": 1.0,
+        "abstained": true,
+        "should_abstain": true
+      },
+      {
+        "case_id": "rag_abs_cos10099",
+        "category": "Unindexed Abstention",
+        "unit_code": "COS10099",
+        "question": "Does COS10099 have an exam?",
+        "passed": true,
+        "hit_rank": null,
+        "key_fact_recall": 1.0,
+        "abstained": true,
+        "should_abstain": true
+      }
+    ]
+  },
+  "recommender": {
+    "num_cases": 25,
+    "overall": {
+      "Random": {
+        "num_cases": 25,
+        "pvr_pct": 53.33,
+        "precision_at_3": 0.1333,
+        "recall_at_3": 0.1333,
+        "ndcg_at_3": 0.1318,
+        "hit_rate_at_3": 0.36,
+        "retake_priority_rate": 0.2,
+        "overload_top3_alignment": 0.0
+      },
+      "DAG-Only": {
+        "num_cases": 25,
+        "pvr_pct": 0.0,
+        "precision_at_3": 0.7333,
+        "recall_at_3": 0.7333,
+        "ndcg_at_3": 0.7812,
+        "hit_rate_at_3": 1.0,
+        "retake_priority_rate": 1.0,
+        "overload_top3_alignment": 0.6667
+      },
+      "DAG+RF+Agent": {
+        "num_cases": 25,
+        "pvr_pct": 0.0,
+        "precision_at_3": 0.8933,
+        "recall_at_3": 0.8933,
+        "ndcg_at_3": 0.9057,
+        "hit_rate_at_3": 1.0,
+        "retake_priority_rate": 1.0,
+        "overload_top3_alignment": 0.8333
+      }
+    },
+    "cold_start": {
+      "Random": {
+        "num_cases": 18,
+        "pvr_pct": 48.61,
+        "precision_at_3": 0.1852,
+        "recall_at_3": 0.1852,
+        "ndcg_at_3": 0.1927,
+        "hit_rate_at_3": 0.5556,
+        "retake_priority_rate": 0.3333,
+        "overload_top3_alignment": 0.1667
+      },
+      "DAG-Only": {
+        "num_cases": 18,
+        "pvr_pct": 0.0,
+        "precision_at_3": 0.7963,
+        "recall_at_3": 0.7963,
+        "ndcg_at_3": 0.8498,
+        "hit_rate_at_3": 1.0,
+        "retake_priority_rate": 1.0,
+        "overload_top3_alignment": 0.6667
+      },
+      "DAG+RF+Agent": {
+        "num_cases": 18,
+        "pvr_pct": 0.0,
+        "precision_at_3": 0.9259,
+        "recall_at_3": 0.9259,
+        "ndcg_at_3": 0.9314,
+        "hit_rate_at_3": 1.0,
+        "retake_priority_rate": 1.0,
+        "overload_top3_alignment": 0.8333
+      }
+    },
+    "zero_history": {
+      "Random": {
+        "num_cases": 5,
+        "pvr_pct": 26.67,
+        "precision_at_3": 0.2,
+        "recall_at_3": 0.2,
+        "ndcg_at_3": 0.1877,
+        "hit_rate_at_3": 0.6,
+        "retake_priority_rate": null,
+        "overload_top3_alignment": null
+      },
+      "DAG-Only": {
+        "num_cases": 5,
+        "pvr_pct": 0.0,
+        "precision_at_3": 0.8667,
+        "recall_at_3": 0.8667,
+        "ndcg_at_3": 0.9061,
+        "hit_rate_at_3": 1.0,
+        "retake_priority_rate": null,
+        "overload_top3_alignment": null
+      },
+      "DAG+RF+Agent": {
+        "num_cases": 5,
+        "pvr_pct": 0.0,
+        "precision_at_3": 0.9333,
+        "recall_at_3": 0.9333,
+        "ndcg_at_3": 0.9061,
+        "hit_rate_at_3": 1.0,
+        "retake_priority_rate": null,
+        "overload_top3_alignment": null
+      }
+    },
+    "sparse_history": {
+      "Random": {
+        "num_cases": 6,
+        "pvr_pct": 33.33,
+        "precision_at_3": 0.2778,
+        "recall_at_3": 0.2778,
+        "ndcg_at_3": 0.284,
+        "hit_rate_at_3": 0.6667,
+        "retake_priority_rate": 0.5,
+        "overload_top3_alignment": null
+      },
+      "DAG-Only": {
+        "num_cases": 6,
+        "pvr_pct": 0.0,
+        "precision_at_3": 0.7778,
+        "recall_at_3": 0.7778,
+        "ndcg_at_3": 0.8333,
+        "hit_rate_at_3": 1.0,
+        "retake_priority_rate": 1.0,
+        "overload_top3_alignment": null
+      },
+      "DAG+RF+Agent": {
+        "num_cases": 6,
+        "pvr_pct": 0.0,
+        "precision_at_3": 0.9444,
+        "recall_at_3": 0.9444,
+        "ndcg_at_3": 0.9609,
+        "hit_rate_at_3": 1.0,
+        "retake_priority_rate": 1.0,
+        "overload_top3_alignment": null
+      }
+    },
+    "unseen_unit": {
+      "Random": {
+        "num_cases": 4,
+        "pvr_pct": 25.0,
+        "precision_at_3": 0.3333,
+        "recall_at_3": 0.3333,
+        "ndcg_at_3": 0.3087,
+        "hit_rate_at_3": 0.75,
+        "retake_priority_rate": null,
+        "overload_top3_alignment": null
+      },
+      "DAG-Only": {
+        "num_cases": 4,
+        "pvr_pct": 0.0,
+        "precision_at_3": 0.8333,
+        "recall_at_3": 0.8333,
+        "ndcg_at_3": 0.8673,
+        "hit_rate_at_3": 1.0,
+        "retake_priority_rate": null,
+        "overload_top3_alignment": null
+      },
+      "DAG+RF+Agent": {
+        "num_cases": 4,
+        "pvr_pct": 0.0,
+        "precision_at_3": 0.9167,
+        "recall_at_3": 0.9167,
+        "ndcg_at_3": 0.926,
+        "hit_rate_at_3": 1.0,
+        "retake_priority_rate": null,
+        "overload_top3_alignment": null
+      }
+    }
+  }
+}

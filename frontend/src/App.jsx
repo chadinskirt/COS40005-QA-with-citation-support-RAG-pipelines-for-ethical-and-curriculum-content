@@ -3,10 +3,11 @@ import Shell from './components/Shell.jsx';
 import HomePage from './pages/HomePage.jsx';
 import PlanPage from './pages/PlanPage.jsx';
 import ChatPage from './pages/ChatPage.jsx';
+import BenchmarksPage from './pages/BenchmarksPage.jsx';
 import LaterPage from './pages/LaterPage.jsx';
 import { ALIASES, APP_TITLE, ROUTES } from './routes.js';
 
-const PAGES = { home: HomePage, plan: PlanPage, ask: ChatPage };
+const PAGES = { home: HomePage, plan: PlanPage, ask: ChatPage, benchmarks: BenchmarksPage };
 const current = () => {
   const hash = window.location.hash.slice(1);
   const id = ALIASES[hash] ?? hash;

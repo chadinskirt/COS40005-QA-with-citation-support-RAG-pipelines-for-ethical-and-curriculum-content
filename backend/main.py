@@ -15,6 +15,11 @@ from service.recommender import (
     CurriculumCycleError,
 )
 from service.recommender_agent import get_archive_dir, recommend_semester_hybrid
+from service.run_benchmarks import (
+    format_benchmarks_payload,
+    load_or_run_benchmarks,
+    run_all_benchmarks,
+)
 from backend.rag_engine import get_chat_response
 
 app = FastAPI(title="Academic Advising Portal API", version="2.0")
@@ -91,7 +96,7 @@ class RecommendRequest(BaseModel):
     enrolled_units: Optional[List[str]] = None
     units_per_semester: int = Field(default=3, ge=1, le=6)
     student_id: Optional[int] = None
-    wam: Optional[float] = None
+    gpa: Optional[float] = Field(default=None, ge=0.0, le=4.0)
     target_semester: Optional[str] = None
     past_performance: Optional[List[Dict[str, Any]]] = None
 
@@ -108,6 +113,10 @@ class StudentProfileUpdate(BaseModel):
 class StudentPlanRequest(BaseModel):
     major_override: Optional[str] = None
     units_per_semester: int = 3
+
+
+class BenchmarkRunRequest(BaseModel):
+    full_llm: bool = False
 
 
 # --- Helpers ---
@@ -290,7 +299,7 @@ async def get_recommendation(request: RecommendRequest):
         enrolled_units=None if request.enrolled_units is None else _normalize_codes(request.enrolled_units),
         units_per_semester=request.units_per_semester,
         student_id=request.student_id,
-        wam=request.wam,
+        gpa=request.gpa,
         target_semester=request.target_semester,
         past_performance=request.past_performance,
     )
@@ -340,6 +349,18 @@ async def get_document(filename: str):
         media_type=media_type,
         headers={"Content-Disposition": f'inline; filename="{target.name}"'},
     )
+
+
+@app.get("/api/benchmarks")
+def get_benchmarks():
+    return load_or_run_benchmarks()
+
+
+@app.post("/api/benchmarks/run")
+def trigger_benchmarks_run(request: Optional[BenchmarkRunRequest] = None):
+    full_llm = bool(request.full_llm) if request else False
+    raw = run_all_benchmarks(full_rag=full_llm, export=True)
+    return format_benchmarks_payload(raw)
 
 
 @app.get("/api/trends")
