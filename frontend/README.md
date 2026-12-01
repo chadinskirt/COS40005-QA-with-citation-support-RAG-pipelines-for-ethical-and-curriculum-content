@@ -1,4 +1,4 @@
-# Academic Advising Portal frontend (v1.2)
+# SwinPath frontend (v1.2)
 
 React and Vite implementation of the Figma design v1.2 (`AcademicAdvisingPortal_Frontend_v1.2`). The v1.2 scope is three pages:
 
