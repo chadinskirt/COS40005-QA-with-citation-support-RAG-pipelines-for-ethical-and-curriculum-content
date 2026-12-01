@@ -9,4 +9,4 @@ export const ROUTES = [
 ];
 // Links from v1.1 keep working.
 export const ALIASES = { profile: 'plan' };
-export const APP_TITLE = 'Academic Advising Portal';
+export const APP_TITLE = 'SwinPath';

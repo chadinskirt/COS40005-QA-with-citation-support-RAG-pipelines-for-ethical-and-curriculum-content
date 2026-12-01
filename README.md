@@ -1,6 +1,6 @@
-# Academic Advising Portal — Citation-Supported RAG & Curriculum Recommender
+# SwinPath — Grounded Syllabus QA & Prerequisite-Aware Course Advising
 
-A full-stack academic advising platform combining a **citation-backed Retrieval-Augmented Generation (RAG) chatbot** for university unit outlines with a **DAG-based curriculum recommender** for multi-semester study planning.
+**SwinPath** is a full-stack academic advising platform combining a **citation-backed Retrieval-Augmented Generation (RAG) chatbot** for university unit outlines with a **DAG-based curriculum recommender** for multi-semester study planning.
 
 ---
 

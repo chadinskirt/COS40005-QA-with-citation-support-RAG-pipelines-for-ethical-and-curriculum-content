@@ -46,14 +46,14 @@ describe('App', () => {
       expect(nav.getByRole('link', { name })).toBeInTheDocument();
     }
     expect(screen.getByText('Saved on this device only')).toBeInTheDocument();
-    expect(document.title).toBe('Academic Advising Portal');
+    expect(document.title).toBe('SwinPath');
   });
 
   it('routes by hash, keeps the v1.1 #profile link working and updates the title', async () => {
     renderApp();
     await goTo('#profile');
     expect(screen.getByRole('link', { name: 'Plan semester' })).toHaveAttribute('aria-current', 'page');
-    expect(document.title).toBe('Plan semester · Academic Advising Portal');
+    expect(document.title).toBe('Plan semester · SwinPath');
     await goTo('#outlines');
     expect(screen.getByRole('heading', { name: 'Unit outlines are coming next' })).toBeInTheDocument();
     await goTo('#nope');

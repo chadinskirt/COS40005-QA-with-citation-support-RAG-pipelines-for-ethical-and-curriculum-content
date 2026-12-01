@@ -235,7 +235,7 @@ describe('ChatPage', () => {
     await screen.findByText(/Not yet/);
     await user.click(screen.getByRole('button', { name: 'New chat' }));
     expect(screen.queryByText(/Not yet/)).not.toBeInTheDocument();
-    expect(screen.getByText('Ask about a unit, a prerequisite or your plan')).toBeInTheDocument();
+    expect(screen.getByText('SwinPath')).toBeInTheDocument();
   });
 
   it('opens DocumentViewerDrawer with resolved /api/documents URL when View PDF is clicked', async () => {

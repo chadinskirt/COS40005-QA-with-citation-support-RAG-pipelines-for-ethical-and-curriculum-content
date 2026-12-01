@@ -247,10 +247,11 @@ export default function ChatPage() {
           <div className="thread" role="log" aria-live="polite">
             {messages.length === 0 && (
               <div className="chat-empty">
-                <p className="t-h2">Ask about a unit, a prerequisite or your plan</p>
+                <p className="t-h2">SwinPath</p>
                 <p className="t-small c-secondary">
-                  Answers come from the approved unit outlines and link to the section they used. If the outlines
-                  don&apos;t cover a question, the assistant says so.
+                  Grounded Syllabus QA &amp; Prerequisite-Aware Course Advising. Answers come from the approved unit
+                  outlines and link to the page they used. If the outlines don&apos;t cover a question, the assistant
+                  says so.
                 </p>
                 <div className="row wrap gap-8">
                   {SUGGESTIONS.map((s) => (

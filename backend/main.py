@@ -22,7 +22,11 @@ from service.run_benchmarks import (
 )
 from backend.rag_engine import get_chat_response
 
-app = FastAPI(title="Academic Advising Portal API", version="2.0")
+app = FastAPI(
+    title="SwinPath API",
+    description="Grounded Syllabus QA & Prerequisite-Aware Course Advising",
+    version="2.0",
+)
 
 app.add_middleware(
     CORSMiddleware,

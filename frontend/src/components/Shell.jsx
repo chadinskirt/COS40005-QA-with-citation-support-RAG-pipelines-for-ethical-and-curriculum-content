@@ -52,9 +52,9 @@ export default function Shell({ page, children }) {
 
       <header className="mobile-bar">
         <span className="avatar" aria-hidden="true">
-          AP
+          SP
         </span>
-        <span className="mobile-bar__title">{page === 'home' ? 'Advising Portal' : label}</span>
+        <span className="mobile-bar__title">{page === 'home' ? 'SwinPath' : label}</span>
         <button
           type="button"
           className="theme-toggle"
@@ -80,10 +80,10 @@ export default function Shell({ page, children }) {
       <nav className="sidebar" id="sidebar" aria-label="Main" data-open={menuOpen}>
         <a className="brand" href="#home">
           <span className="avatar" aria-hidden="true">
-            AP
+            SP
           </span>
           <span className="brand__text">
-            <span className="brand__name">Advising Portal</span>
+            <span className="brand__name">SwinPath</span>
             <span className="brand__sub">Computer Science · {start.year}</span>
           </span>
         </a>
