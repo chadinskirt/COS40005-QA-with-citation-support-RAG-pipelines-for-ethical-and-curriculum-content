@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Academic Advising Portal API
+  title: SwinPath API
   version: 1.2.0
   description: >
     What the React frontend (Figma v1.2) sends and expects from the FastAPI backend (COS40005).
