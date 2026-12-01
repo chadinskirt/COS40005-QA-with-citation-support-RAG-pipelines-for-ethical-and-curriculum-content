@@ -114,9 +114,11 @@ export default function Shell({ page, children }) {
             </p>
           </div>
           <p className="sync">
-            <span className="dot dot--pass" aria-hidden="true" />
-            {OUTLINE_COUNT} unit outlines · synced {OUTLINES_SYNCED}
-            {USE_MOCK && <Badge tone="caution">Demo data</Badge>}
+            <span className="sync__info">
+              <span className="dot dot--pass" aria-hidden="true" />
+              {OUTLINE_COUNT} unit outlines · synced {OUTLINES_SYNCED}
+              {USE_MOCK && <Badge tone="caution">Demo data</Badge>}
+            </span>
             <button
               type="button"
               className="theme-toggle"

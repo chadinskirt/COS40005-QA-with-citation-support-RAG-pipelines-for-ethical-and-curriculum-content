@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { resolvePdfUrl, sanitizeExcerpt } from '../api/client.js';
 import { API_BASE } from '../config.js';
+import Badge, { UnitCode } from './Badge.jsx';
+import Button from './Button.jsx';
 import Icon from './Icon.jsx';
 import MarkdownContent from './MarkdownContent.jsx';
 const citationSource = (c) =>
@@ -45,19 +47,19 @@ export default function DocumentViewerDrawer({
   const hasNext = index < total && citations[index];
 
   return (
-    <div ref={viewerRef} className="card card--compact card--selected doc-viewer" data-selected-citation={index}>
+    <div ref={viewerRef} className="doc-viewer" data-selected-citation={index}>
       <div className="doc-viewer__header">
-        <div className="row wrap gap-2">
-          {citation.unit_code && <span className="cat-pill cat-pill--core t-caption t-mono">{citation.unit_code}</span>}
-          {citation.section && <span className="cat-pill cat-pill--major t-caption">{citation.section}</span>}
+        <div className="row wrap gap-8">
+          {citation.unit_code && <UnitCode code={citation.unit_code} />}
+          {citation.section && <Badge tone="source">{citation.section}</Badge>}
           <span className="t-caption c-secondary doc-viewer__filename" title={citationSource(citation)}>
             {citation.source_file || citation.doc || 'Source Document'}
           </span>
         </div>
 
-        <div className="row gap-2">
+        <div className="row wrap gap-8">
           {total > 1 && onSelectCitation && (
-            <div className="row gap-1" role="group" aria-label="Citation switcher">
+            <div className="row gap-6" role="group" aria-label="Citation switcher">
               <button
                 type="button"
                 className="doc-viewer__nav"
@@ -68,7 +70,7 @@ export default function DocumentViewerDrawer({
                 <Icon name="chevronLeft" size={16} />
                 Prev
               </button>
-              <span className="t-caption t-mono c-secondary">
+              <span className="doc-viewer__count t-caption t-mono c-secondary">
                 {index} of {total}
               </span>
               <button
@@ -107,53 +109,45 @@ export default function DocumentViewerDrawer({
         </div>
       </div>
 
-      <div className="doc-viewer__excerpt">
-        <div className="row between gap-2">
-          <div className="row gap-2">
+      <div>
+        <div className="row gap-8" style={{ justifyContent: 'space-between' }}>
+          <div className="row gap-8">
             <span className="t-label">Source [{index}] Excerpt</span>
             {sim != null && (
-              <span className="source-sim-badge row gap-1 t-caption t-mono c-success">
+              <span className="row gap-6 t-caption t-mono c-pass">
                 <Icon name="gauge" size={16} />
                 {sim.toFixed(2)}
                 {threshold != null && ` / ${threshold.toFixed(2)}`}
               </span>
             )}
           </div>
-          <button
-            type="button"
-            className="mermaid-toggle t-caption"
-            onClick={() => setExcerptOpen((v) => !v)}
-          >
+          <Button variant="ghost" onClick={() => setExcerptOpen((v) => !v)}>
             {excerptOpen ? 'Hide excerpt' : 'Show excerpt'}
-          </button>
+          </Button>
         </div>
         {excerptOpen && (
           <blockquote className="passage">
-            <div className="passage-excerpt">
-              <MarkdownContent text={excerpt} />
-            </div>
+            <MarkdownContent text={excerpt} />
           </blockquote>
         )}
       </div>
 
-      <div className="doc-viewer__body">
-        {isPdf ? (
-          <iframe
-            className="doc-viewer__frame"
-            src={iframeSrc}
-            title={citation.source_file || citation.doc || `Source ${index}`}
-          />
-        ) : (
-          <div className="doc-viewer__text">
-            {citation.unit_name && (
-              <p className="t-label c-brand">
-                {citation.unit_code} · {citation.unit_name}
-              </p>
-            )}
-            <MarkdownContent text={excerpt} />
-          </div>
-        )}
-      </div>
+      {isPdf ? (
+        <iframe
+          className="doc-viewer__frame"
+          src={iframeSrc}
+          title={citation.source_file || citation.doc || `Source ${index}`}
+        />
+      ) : (
+        <div className="doc-viewer__text">
+          {citation.unit_name && (
+            <p className="t-label c-brand">
+              {citation.unit_code} · {citation.unit_name}
+            </p>
+          )}
+          <MarkdownContent text={excerpt} />
+        </div>
+      )}
     </div>
   );
 }

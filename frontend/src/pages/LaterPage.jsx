@@ -9,7 +9,7 @@ const COPY = {
   },
   outlines: {
     title: 'Unit outlines are coming next',
-    body: 'Until then, ask the assistant about any unit. It answers from the same approved outlines and shows the page it used.',
+    body: 'Until then, ask the assistant about any unit. It answers from the same approved outlines and shows the section it used.',
   },
 };
 

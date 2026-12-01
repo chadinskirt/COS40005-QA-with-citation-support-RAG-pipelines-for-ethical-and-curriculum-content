@@ -747,6 +747,9 @@ select option {
 .storage-note__body {
   color: var(--color-text-secondary);
 }
+.sync__info {
+  display: contents;
+}
 .sync {
   display: flex;
   align-items: center;
@@ -1550,6 +1553,7 @@ button.unit-row__name:hover {
 .dialog {
   position: relative;
   z-index: 50;
+  min-width: 0; /* grid item: don't grow past the screen on mobile */
   display: flex;
   flex-direction: column;
   width: min(480px, 100%);
@@ -2540,9 +2544,8 @@ button.unit-row__name:hover {
   }
   .brand__text,
   .nav__label,
-  .search,
   .storage-note,
-  .sync {
+  .sync__info {
     display: none;
   }
   .nav {
@@ -2573,6 +2576,42 @@ button.unit-row__name:hover {
   }
   .unit-row__actions {
     gap: 4px;
+  }
+}
+
+/* 768 to 1023: search is an icon in the rail; focusing it opens the field beside the rail. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .sidebar {
+    z-index: 30; /* above the sticky top bar, so the open field shows */
+  }
+  .search__field {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .search__field input {
+    flex: 0 0 0;
+  }
+  .search__kbd {
+    display: none;
+  }
+  .search:focus-within .search__field,
+  .search__pop {
+    position: fixed;
+    left: 72px;
+    width: 280px;
+  }
+  .search:focus-within .search__field {
+    top: 16px;
+    padding: 0 10px;
+    justify-content: flex-start;
+    background: var(--color-bg-surface);
+  }
+  .search:focus-within .search__field input {
+    flex: 1;
+  }
+  .search__pop {
+    top: 56px;
   }
 }
 
@@ -2759,7 +2798,12 @@ button.unit-row__name:hover {
     border-radius: var(--radius-lg);
   }
   .unit-row {
+    flex-wrap: wrap; /* actions drop below the text */
     padding: 16px;
+  }
+  .unit-row__actions {
+    width: 100%;
+    margin-top: 0;
   }
   .unit-row .index {
     display: none;
@@ -3093,6 +3137,7 @@ button.unit-row__name:hover {
 .doc-viewer__close,
 .doc-viewer__ext {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
@@ -3104,6 +3149,9 @@ button.unit-row__name:hover {
   text-decoration: none;
   font-size: 12px;
   font-weight: 500;
+}
+.doc-viewer__count {
+  white-space: nowrap;
 }
 .doc-viewer__nav:disabled {
   opacity: 0.45;
@@ -3125,9 +3173,8 @@ button.unit-row__name:hover {
 .passage {
   margin: var(--space-2) 0 0;
   padding: var(--space-2) var(--space-3);
-  border-left: 3px solid var(--color-border-brand);
   background: var(--color-bg-sunken);
-  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  border-radius: var(--radius-xs);
 }
 
 /* ---------- Benchmarks ---------- */

@@ -385,7 +385,7 @@ function UnitRow({ unit: u, index, load, view, selected, onSelect }) {
         )}
       </div>
       <span className="unit-row__cp hide-mobile">{cp(u.cp)}</span>
-      <div className="unit-row__actions hide-mobile">
+      <div className="unit-row__actions">
         <Button variant="ghost" onClick={() => discussUnitInChat(u.code, u.name)}>
           Discuss in Chat
         </Button>
